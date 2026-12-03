@@ -16,6 +16,7 @@ import {
   Clock,
   ChevronDown,
   Trash2,
+  Download,
 } from 'lucide-react';
 import type {
   ChatMessage,
@@ -107,6 +108,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const [schedText, setSchedText] = useState('');
   const [schedTime, setSchedTime] = useState('');
   const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const [chatFolder, setChatFolder] = useState<'all' | 'unread' | 'streaks'>('all');
 
   function syncTotalBadge(friendList: FriendListItem[], reqList: FriendRequestItem[]) {
     const unread = friendList.reduce((acc, f) => acc + (f.unreadCount || 0), 0);
@@ -563,6 +565,22 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
 
           <button
             type="button"
+            onClick={() => {
+              const lines = messages.map((m) => `[${new Date(m.createdAt).toLocaleString()}] ${m.senderId === currentUser.id ? 'You' : activeFriend.friend.primaryNickname}: ${m.content || (m.mediaKind || '')}`);
+              const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(blob);
+              a.download = `chatterbox-${activeFriend.friend.username}-chat.txt`;
+              a.click();
+              onNotify('Chat exported as .txt!', 'success');
+            }}
+            title="Export Chat (.txt)"
+            className="p-2 rounded-xl bg-cbox-elevated border border-cbox-border text-cbox-muted hover:text-cbox-accent transition"
+          >
+            <Download className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={async () => {
               setStarredModalOpen(true);
               try {
@@ -811,7 +829,27 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             />
           ) : (
             <div className="space-y-2.5">
-              {filteredFriends.map((item) => (
+              <div className="flex items-center gap-1.5">
+                {(['all', 'unread', 'streaks'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setChatFolder(f)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                      chatFolder === f
+                        ? 'bg-cbox-accent text-white border-cbox-accent'
+                        : 'bg-cbox-surface border-cbox-border text-cbox-muted hover:text-cbox-text'
+                    }`}
+                  >
+                    {f === 'all' ? 'All Chats' : f === 'unread' ? 'Unread' : '🔥 Streaks'}
+                  </button>
+                ))}
+              </div>
+              {filteredFriends
+                .filter((item) =>
+                  chatFolder === 'unread' ? item.unreadCount > 0 : chatFolder === 'streaks' ? (item.streakCount ?? 0) > 0 : true
+                )
+                .map((item) => (
                 <FriendRow
                   key={item.friend.id}
                   item={item}

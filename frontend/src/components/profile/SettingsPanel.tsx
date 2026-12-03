@@ -486,6 +486,72 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 })}
               </div>
 
+
+              <div className="p-3.5 rounded-2xl border border-cbox-border bg-cbox-elevated/40 space-y-3">
+                <p className="text-xs font-bold text-cbox-text">Apple Glass Appearance Controls (CB2.5)</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] text-cbox-muted">Accent:</span>
+                  {[
+                    { id: '', label: 'Theme', color: '#007aff' },
+                    { id: 'cobalt', label: 'Cobalt', color: '#007aff' },
+                    { id: 'rose', label: 'Rose', color: '#e11d48' },
+                    { id: 'emerald', label: 'Emerald', color: '#10b981' },
+                    { id: 'violet', label: 'Violet', color: '#7c3aed' },
+                    { id: 'amber', label: 'Amber', color: '#d97706' },
+                  ].map((ac) => (
+                    <button
+                      key={ac.label}
+                      type="button"
+                      onClick={() => {
+                        if (ac.id) {
+                          localStorage.setItem('cbox_accent', ac.id);
+                          document.documentElement.setAttribute('data-accent', ac.id);
+                        } else {
+                          localStorage.removeItem('cbox_accent');
+                          document.documentElement.removeAttribute('data-accent');
+                        }
+                        onNotify(`Accent set to ${ac.label}!`, 'success');
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-cbox-border bg-cbox-surface text-[10px] font-bold text-cbox-text"
+                    >
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: ac.color }} />
+                      {ac.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] text-cbox-muted">Size:</span>
+                    {(['compact', 'comfortable', 'large'] as const).map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => {
+                          localStorage.setItem('cbox_density', d);
+                          document.documentElement.setAttribute('data-density', d);
+                          onNotify(`UI density: ${d}`, 'info');
+                        }}
+                        className="px-2 py-1 rounded-lg border border-cbox-border bg-cbox-surface text-[10px] font-bold capitalize text-cbox-text"
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = localStorage.getItem('cbox_battery_saver') !== 'true';
+                      localStorage.setItem('cbox_battery_saver', next ? 'true' : 'false');
+                      document.documentElement.setAttribute('data-battery-saver', next ? 'true' : 'false');
+                      onNotify(next ? 'Battery Saver ON (Animations paused)' : 'Battery Saver OFF', 'info');
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-cbox-border bg-cbox-surface text-[10px] font-bold text-cbox-text"
+                  >
+                    🔋 Toggle Battery Saver
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-[340px] overflow-y-auto pr-1">
                 {filteredThemes.map((t) => {
                   const active = themeKey === t.key;

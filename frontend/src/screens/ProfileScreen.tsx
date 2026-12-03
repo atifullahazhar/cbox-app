@@ -32,6 +32,7 @@ import {
   INTEREST_SUGGESTIONS,
   MUSIC_PRESETS,
   PROFILE_EFFECTS,
+  DailyCheckInModal,
   LeaderboardModal,
   ProfileShareCardModal,
   RankBadges,
@@ -76,6 +77,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [viewsCount, setViewsCount] = useState<number | null>(stats.profileViewsCount ?? null);
   const [shareOpen, setShareOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [postTab, setPostTab] = useState<'mine' | 'saved'>('mine');
+  const [postLayout, setPostLayout] = useState<'list' | 'grid'>('list');
+  const [savedPosts, setSavedPosts] = useState<PostItem[]>([]);
   const [qaOpen, setQaOpen] = useState(false);
   const [qaList, setQaList] = useState<AnonQuestionItem[]>([]);
   const [qaAnswers, setQaAnswers] = useState<Record<string, string>>({});
@@ -462,12 +467,65 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
       {/* Your Posts (with Pin/Unpin up to 3) */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-cbox-text">Your Posts</h2>
-          <span className="text-xs text-cbox-muted">{ownPosts.length} total · Pin up to 3</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={() => setPostTab('mine')} className={`px-3 py-1 rounded-full text-xs font-bold border ${postTab === 'mine' ? 'bg-cbox-accent text-white border-cbox-accent' : 'border-cbox-border text-cbox-muted'}`}>
+              Your Posts ({ownPosts.length})
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                setPostTab('saved');
+                try {
+                  const r = await apiFetch<{ posts: PostItem[] }>('/api/posts/saved');
+                  setSavedPosts(r.posts || []);
+                } catch {}
+              }}
+              className={`px-3 py-1 rounded-full text-xs font-bold border ${postTab === 'saved' ? 'bg-cbox-accent text-white border-cbox-accent' : 'border-cbox-border text-cbox-muted'}`}
+            >
+              🔖 Saved
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCheckInOpen(true)}
+              className="px-2.5 py-1 rounded-full bg-orange-500/15 border border-orange-400/40 text-orange-500 text-[11px] font-bold"
+            >
+              🔥 Check-In ({user.checkInStreak ?? 0})
+            </button>
+            <button
+              type="button"
+              onClick={() => setPostLayout((l) => (l === 'list' ? 'grid' : 'list'))}
+              className="px-2.5 py-1 rounded-full border border-cbox-border text-[11px] font-semibold text-cbox-muted hover:text-cbox-text"
+            >
+              {postLayout === 'list' ? 'Grid View' : 'List View'}
+            </button>
+          </div>
         </div>
 
-        {loadingPosts ? (
+        {postTab === 'saved' ? (
+          savedPosts.length === 0 ? (
+            <EmptyState icon={<Images className="h-6 w-6" />} title="No saved posts yet" description="Tap the Bookmark icon on any post to save it here." />
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {savedPosts.map((p) => (
+                <div key={p.id} className="aspect-square rounded-2xl overflow-hidden border border-cbox-border bg-cbox-elevated">
+                  <img src={p.imageUrl} alt={p.caption || 'Saved'} loading="lazy" className="h-full w-full object-cover" />
+                </div>
+              ))}
+            </div>
+          )
+        ) : postLayout === 'grid' && ownPosts.length > 0 ? (
+          <div className="grid grid-cols-3 gap-1.5">
+            {ownPosts.map((p) => (
+              <div key={p.id} className="relative aspect-square rounded-2xl overflow-hidden border border-cbox-border bg-cbox-elevated">
+                <img src={p.imageUrl} alt={p.caption || 'Post'} loading="lazy" className="h-full w-full object-cover" />
+                {p.isPinned && <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/70 text-amber-300 text-[9px] font-bold">📌</span>}
+              </div>
+            ))}
+          </div>
+        ) : loadingPosts ? (
           <LoadingSkeleton variant="card" rows={2} />
         ) : ownPosts.length === 0 ? (
           <EmptyState
@@ -972,6 +1030,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </div>
         )}
       </Modal>
+
+      <DailyCheckInModal open={checkInOpen} onClose={() => setCheckInOpen(false)} user={user} onUserUpdated={onUserUpdated} onNotify={onNotify} />
 
       <LeaderboardModal open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} onSelectUser={(u) => setViewUsername(u)} />
 

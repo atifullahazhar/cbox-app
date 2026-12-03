@@ -13,7 +13,7 @@ import { CallModal, type ActiveCallState } from './components/chat/CallModal';
 import { AuthScreen } from './screens/AuthScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { UserProfileModal } from './components/profile/UserProfileModal';
-import { NotificationsModal, ReportBugModal, WhatsNewModal } from './components/ui/RankBadge';
+import { CommandPaletteModal, NotificationsModal, ReportBugModal, WhatsNewModal } from './components/ui/RankBadge';
 const ChatScreen = React.lazy(() => import('./screens/ChatScreen').then((m) => ({ default: m.ChatScreen })));
 const PostsScreen = React.lazy(() => import('./screens/PostsScreen').then((m) => ({ default: m.PostsScreen })));
 const CommunitiesScreen = React.lazy(() => import('./screens/CommunitiesScreen').then((m) => ({ default: m.CommunitiesScreen })));
@@ -33,6 +33,9 @@ export const App: React.FC = () => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [whatsNew, setWhatsNew] = useState<WhatsNewInfo | null>(null);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [confettiOn, setConfettiOn] = useState(false);
+  const [maintenanceEndsAt, setMaintenanceEndsAt] = useState('');
   const [activeCall, setActiveCall] = useState<ActiveCallState | null>(null);
   const [announcement, setAnnouncement] = useState<string>('');
   const [deepLinkProfile, setDeepLinkProfile] = useState<string | null>(() => {
@@ -49,12 +52,30 @@ export const App: React.FC = () => {
   const activeThemeKey: ThemeKey =
     (user?.themeKey as ThemeKey) ||
     (localStorage.getItem('chatterbox_theme_key') as ThemeKey) ||
-    'midnight-neon';
+    'crystal-glass';
 
   useThemeSync(activeThemeKey);
 
   useEffect(() => {
-    document.title = chatBadgeCount > 0 ? `(${chatBadgeCount}) Chatterbox CB2.3` : 'Chatterbox CB2.3 — Social Chat & Communities';
+    const d = localStorage.getItem('cbox_density') || 'comfortable';
+    const a = localStorage.getItem('cbox_accent') || '';
+    const b = localStorage.getItem('cbox_battery_saver') === 'true';
+    document.documentElement.setAttribute('data-density', d);
+    if (a) document.documentElement.setAttribute('data-accent', a);
+    document.documentElement.setAttribute('data-battery-saver', b ? 'true' : 'false');
+
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    document.title = chatBadgeCount > 0 ? `(${chatBadgeCount}) Chatterbox CB2.5` : 'Chatterbox CB2.5 — Social Chat & Communities';
   }, [chatBadgeCount]);
 
   const notify = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'info') => {
@@ -141,9 +162,15 @@ export const App: React.FC = () => {
       setAnnouncement('');
       return;
     }
-    apiFetch<{ announcement: string; whatsNew?: WhatsNewInfo }>('/api/developer/public-state')
+    apiFetch<{ announcement: string; whatsNew?: WhatsNewInfo; celebrationNonce?: number; maintenanceEndsAt?: string }>('/api/developer/public-state')
       .then((res) => {
         setAnnouncement(res.announcement || '');
+        setMaintenanceEndsAt(res.maintenanceEndsAt || '');
+        if (res.celebrationNonce && String(res.celebrationNonce) !== localStorage.getItem('cbox_last_confetti')) {
+          localStorage.setItem('cbox_last_confetti', String(res.celebrationNonce));
+          setConfettiOn(true);
+          window.setTimeout(() => setConfettiOn(false), 4500);
+        }
         if (res.whatsNew) {
           setWhatsNew(res.whatsNew);
           const seenKey = `cbox_seen_${res.whatsNew.version}`;
@@ -248,6 +275,37 @@ export const App: React.FC = () => {
         />
       )}
 
+      {confettiOn && (
+        <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden">
+          {Array.from({ length: 28 }).map((_, i) => (
+            <span
+              key={i}
+              style={{
+                left: `${(i * 3.7) % 100}%`,
+                backgroundColor: ['#007aff', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6'][i % 5],
+                animation: `cbConfettiFall ${2.2 + (i % 4) * 0.5}s linear ${(i % 5) * 0.15}s forwards`,
+              }}
+              className="absolute -top-4 h-3 w-2 rounded-sm"
+            />
+          ))}
+        </div>
+      )}
+
+      {user && (
+        <CommandPaletteModal
+          open={cmdOpen}
+          onClose={() => setCmdOpen(false)}
+          onNavigate={setActiveNav}
+          isDeveloper={user.role === 'DEVELOPER'}
+          onToggleTheme={async () => {
+            const nextKey = activeThemeKey === 'midnight-glass' ? 'crystal-glass' : 'midnight-glass';
+            localStorage.setItem('chatterbox_theme_key', nextKey);
+            setUser((prev) => (prev ? { ...prev, themeKey: nextKey } : prev));
+            await apiFetch('/api/profile/me', { method: 'PATCH', body: JSON.stringify({ themeKey: nextKey }) }).catch(() => {});
+          }}
+        />
+      )}
+
       {user && (
         <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} info={whatsNew} />
       )}
@@ -280,13 +338,24 @@ export const App: React.FC = () => {
             onOpenBugReport={user.role !== 'DEVELOPER' ? () => setBugModalOpen(true) : undefined}
             unreadNotifications={notifications.filter((n) => !n.isRead).length}
             onOpenNotifications={() => setNotifOpen(true)}
+            onToggleQuickTheme={async () => {
+              const nextKey = activeThemeKey === 'midnight-glass' ? 'crystal-glass' : 'midnight-glass';
+              localStorage.setItem('chatterbox_theme_key', nextKey);
+              setUser((prev) => (prev ? { ...prev, themeKey: nextKey } : prev));
+              await apiFetch('/api/profile/me', { method: 'PATCH', body: JSON.stringify({ themeKey: nextKey }) }).catch(() => {});
+            }}
           >
             {updateReady && (
               <div className="mb-3 px-4 py-2.5 rounded-2xl border border-cbox-success/40 bg-cbox-success/15 text-xs font-bold text-cbox-text flex items-center justify-between gap-2">
-                <span>🚀 New Chatterbox CB2.3 update ready!</span>
+                <span>🚀 New Chatterbox CB2.5 update ready!</span>
                 <button type="button" onClick={() => window.location.reload()} className="px-3 py-1 rounded-xl bg-cbox-success text-slate-950 text-[11px] font-bold">
                   Refresh Now
                 </button>
+              </div>
+            )}
+            {maintenanceEndsAt && (
+              <div className="mb-3 px-4 py-2 rounded-2xl border border-amber-400/40 bg-amber-500/15 text-xs font-bold text-cbox-text">
+                🛠️ Scheduled Maintenance Notice · Ends: {new Date(maintenanceEndsAt).toLocaleString()}
               </div>
             )}
             {announcement && (

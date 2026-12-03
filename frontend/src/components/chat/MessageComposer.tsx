@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, ImagePlus, Mic, Square, X, Eye, Clock } from 'lucide-react';
+import { Send, ImagePlus, Mic, Square, X, Eye, Clock, Zap } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 
 interface MessageComposerProps {
@@ -25,18 +25,30 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   onSendMedia,
   onOpenSchedule,
 }) => {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => localStorage.getItem('cbox_chat_draft') || '');
   const [recording, setRecording] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [viewOnce, setViewOnce] = useState(false);
+  const [quickRepliesOpen, setQuickRepliesOpen] = useState(false);
+  const QUICK_SNIPPETS = [
+    'On my way! 🚀',
+    'Busy right now, call you later 📞',
+    'Sounds awesome! 🔥',
+    'GG WP! 🎮',
+  ];
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
   const typingTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (text) localStorage.setItem('cbox_chat_draft', text);
+    else localStorage.removeItem('cbox_chat_draft');
+  }, [text]);
 
   useEffect(() => {
     return () => {
@@ -129,6 +141,23 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   return (
     <div className="border-t border-cbox-border bg-cbox-surface shrink-0">
       {/* Reply-to preview strip */}
+      {quickRepliesOpen && (
+        <div className="flex items-center gap-1.5 px-3 py-2 overflow-x-auto border-b border-cbox-border bg-cbox-elevated/60">
+          {QUICK_SNIPPETS.map((sn) => (
+            <button
+              key={sn}
+              type="button"
+              onClick={() => {
+                onSend(sn);
+                setQuickRepliesOpen(false);
+              }}
+              className="px-2.5 py-1 rounded-full bg-cbox-surface border border-cbox-border text-[11px] font-semibold text-cbox-text hover:border-cbox-accent whitespace-nowrap"
+            >
+              ⚡ {sn}
+            </button>
+          ))}
+        </div>
+      )}
       {replyTo && (
         <div className="flex items-center justify-between gap-2 px-4 py-2 bg-cbox-elevated/80 border-b border-cbox-border text-xs">
           <div className="min-w-0 border-l-2 border-cbox-accent pl-2.5">
@@ -213,6 +242,14 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
               <Eye className="h-3.5 w-3.5" />1x
             </button>
             {onOpenSchedule && (
+              <button
+                type="button"
+                onClick={() => setQuickRepliesOpen((v) => !v)}
+                title="Quick Reply Snippets"
+                className="p-2 rounded-xl border border-cbox-border bg-cbox-elevated/60 text-cbox-muted hover:text-amber-400 transition shrink-0"
+              >
+                <Zap className="h-4 w-4" />
+              </button>
               <button
                 type="button"
                 onClick={onOpenSchedule}

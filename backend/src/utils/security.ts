@@ -160,6 +160,11 @@ export interface SafeUserDTO {
   xp?: number;
   level?: number;
   allowAnonQa?: boolean;
+  dndEnabled?: boolean;
+  dndStart?: string;
+  dndEnd?: string;
+  checkInStreak?: number;
+  lastCheckInDate?: string;
   isDemo?: boolean;
   createdAt?: string;
 }
@@ -263,6 +268,11 @@ export function toSelfUserDTO(user: {
   showProfileViews?: boolean;
   xp?: number;
   allowAnonQa?: boolean;
+  dndEnabled?: boolean;
+  dndStart?: string;
+  dndEnd?: string;
+  checkInStreak?: number;
+  lastCheckInDate?: string;
   isDemo: boolean;
   createdAt: Date;
 }): SafeUserDTO {
@@ -275,7 +285,12 @@ export function toSelfUserDTO(user: {
     hideOnlineStatus: Boolean(user.hideOnlineStatus),
     disableReadReceipts: Boolean(user.disableReadReceipts),
     theme: user.theme,
-    themeKey: user.themeKey || 'midnight-neon',
+    themeKey: user.themeKey || 'crystal-glass',
+    dndEnabled: Boolean(user.dndEnabled),
+    dndStart: user.dndStart || '23:00',
+    dndEnd: user.dndEnd || '07:00',
+    checkInStreak: user.checkInStreak ?? 0,
+    lastCheckInDate: user.lastCheckInDate || '',
     role: user.role,
     createdAt: user.createdAt.toISOString(),
   };

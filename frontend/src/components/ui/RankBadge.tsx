@@ -699,7 +699,15 @@ export const ProfileMusicPill: React.FC<{
       <span className="h-5 w-5 rounded-full bg-cbox-accent text-slate-950 flex items-center justify-center">
         {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3 ml-0.5" />}
       </span>
-      <Music className={`h-3.5 w-3.5 text-cbox-accent ${playing ? 'animate-bounce' : ''}`} />
+      {playing ? (
+        <span className="inline-flex items-end gap-0.5 h-3.5 text-cbox-accent">
+          <span className="cb-eq-bar" style={{ animationDelay: '0ms' }} />
+          <span className="cb-eq-bar" style={{ animationDelay: '180ms' }} />
+          <span className="cb-eq-bar" style={{ animationDelay: '320ms' }} />
+        </span>
+      ) : (
+        <Music className="h-3.5 w-3.5 text-cbox-accent" />
+      )}
       <span className="font-semibold text-cbox-text truncate max-w-[160px]">{displayTitle}</span>
       {displayArtist && <span className="text-[11px] text-cbox-muted hidden sm:inline">· {displayArtist}</span>}
     </button>
@@ -1016,6 +1024,124 @@ export const WhatsNewModal: React.FC<{
           className="w-full py-2.5 rounded-xl bg-cbox-accent text-slate-950 text-xs font-bold"
         >
           Awesome, Let&apos;s Go! 🚀
+        </button>
+      </div>
+    </Modal>
+  );
+};
+
+
+// ===================== CB2.5 COMMAND PALETTE (CTRL+K) & 7-DAY DAILY CHECK-IN =====================
+export const CommandPaletteModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  onNavigate: (tab: NavSection) => void;
+  onToggleTheme: () => void;
+  isDeveloper: boolean;
+}> = ({ open, onClose, onNavigate, onToggleTheme, isDeveloper }) => {
+  const [q, setQ] = useState('');
+  const cmds: Array<{ label: string; hint: string; run: () => void }> = [
+    { label: 'Go to Profile', hint: 'View profile, highlights & saved posts', run: () => onNavigate('profile') },
+    { label: 'Go to Chat', hint: '1:1 chats, groups & requests', run: () => onNavigate('chat') },
+    { label: 'Go to Posts & Explore', hint: 'Stories, #hashtags & feed', run: () => onNavigate('posts') },
+    { label: 'Go to Communities', hint: 'Text channels, Voice VC & Watch Party', run: () => onNavigate('communities') },
+    { label: 'Toggle Crystal Light / Midnight Glass', hint: 'Instant theme switch', run: onToggleTheme },
+    ...(isDeveloper ? [{ label: 'Open Developer Control', hint: 'Bug tracker, flags & telemetry', run: () => onNavigate('developer') }] : []),
+  ];
+  const filtered = cmds.filter((c) => !q.trim() || c.label.toLowerCase().includes(q.toLowerCase()) || c.hint.toLowerCase().includes(q.toLowerCase()));
+
+  return (
+    <Modal open={open} onClose={onClose} title="Quick Command Palette (Ctrl + K)" maxWidthClass="max-w-md">
+      <div className="space-y-3">
+        <input
+          type="text"
+          autoFocus
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Type a command or section..."
+          className="w-full rounded-2xl bg-cbox-elevated border border-cbox-border px-3.5 py-2.5 text-xs text-cbox-text focus:outline-none focus:border-cbox-accent"
+        />
+        <div className="space-y-1">
+          {filtered.map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              onClick={() => {
+                c.run();
+                onClose();
+              }}
+              className="w-full px-3 py-2.5 rounded-xl hover:bg-cbox-accent/10 text-left flex items-center justify-between gap-2 transition"
+            >
+              <div>
+                <p className="text-xs font-bold text-cbox-text">{c.label}</p>
+                <p className="text-[11px] text-cbox-muted">{c.hint}</p>
+              </div>
+              <span className="text-[10px] font-bold text-cbox-accent">↵</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </Modal>
+  );
+};
+
+export const DailyCheckInModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  user: SafeUser;
+  onUserUpdated: (u: SafeUser) => void;
+  onNotify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
+}> = ({ open, onClose, user, onUserUpdated, onNotify }) => {
+  const [busy, setBusy] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+  const claimedToday = user.lastCheckInDate === today;
+  const streak = user.checkInStreak ?? 0;
+
+  async function handleClaim() {
+    setBusy(true);
+    try {
+      const res = await apiFetch<{ alreadyCheckedIn: boolean; checkInStreak: number; xpEarned: number; profile: SafeUser }>('/api/profile/me/checkin', { method: 'POST' });
+      onUserUpdated(res.profile);
+      onNotify(
+        res.alreadyCheckedIn
+          ? 'Already checked in today! Come back tomorrow.'
+          : `Day ${res.checkInStreak} Check-In claimed! +${res.xpEarned} XP 🎉`,
+        'success'
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Check-in failed.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="7-Day Daily Check-In Streak 🔥" maxWidthClass="max-w-md">
+      <div className="space-y-4">
+        <p className="text-xs text-cbox-muted">Check in daily to build your streak and earn bonus XP toward Level 50!</p>
+        <div className="grid grid-cols-7 gap-1.5">
+          {[1, 2, 3, 4, 5, 6, 7].map((day) => {
+            const done = (streak % 7 === 0 && streak > 0) ? true : day <= (streak % 7);
+            return (
+              <div
+                key={day}
+                className={`p-2 rounded-2xl border text-center ${
+                  done ? 'bg-cbox-accent text-white border-cbox-accent shadow-sm' : 'bg-cbox-elevated/60 border-cbox-border text-cbox-muted'
+                }`}
+              >
+                <p className="text-[10px] font-bold">D{day}</p>
+                <p className="text-[11px] font-black mt-0.5">{day === 7 ? '+50' : '+20'}</p>
+              </div>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          disabled={busy || claimedToday}
+          onClick={handleClaim}
+          className="w-full py-2.5 rounded-2xl bg-cbox-accent text-white text-xs font-bold disabled:opacity-50"
+        >
+          {claimedToday ? `Checked In Today (Streak: ${streak} 🔥)` : busy ? 'Claiming...' : 'Claim Daily Check-In XP'}
         </button>
       </div>
     </Modal>

@@ -18,7 +18,7 @@ export const Toast: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
   return (
     <div
       aria-live="polite"
-      className="fixed top-4 right-4 z-50 flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
+      className="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
     >
       {toasts.map((t) => {
         const Icon = t.tone === 'success' ? CheckCircle2 : t.tone === 'error' ? AlertCircle : Info;
@@ -32,7 +32,7 @@ export const Toast: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
         return (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl bg-cbox-surface border ${accent} px-4 py-3 shadow-soft`}
+            className={`pointer-events-auto flex items-start gap-3 rounded-full cb-apple-glass-card shadow-xl bg-cbox-surface border ${accent} px-4 py-3 shadow-soft`}
           >
             <Icon className="h-5 w-5 shrink-0 mt-0.5" />
             <p className="text-sm text-cbox-text flex-1 leading-snug">{t.message}</p>

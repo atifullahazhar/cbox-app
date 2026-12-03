@@ -353,8 +353,8 @@ export interface WhatsNewState {
 }
 
 let whatsNewState: WhatsNewState = {
-  version: 'CB2.3',
-  title: 'Chatterbox CB2.3 — Next-Gen Chat & Social Pack',
+  version: 'CB2.5',
+  title: 'Chatterbox CB2.5 — Crystal Minimal (Apple Glass) Edition',
   highlights: [
     'Redesigned Glassmorphic Chat UI with Date Dividers & Scroll-to-Bottom',
     'Notifications Center (Bell), Daily Chat Streaks & XP Levels Leaderboard',
@@ -415,4 +415,21 @@ export async function pushNotification(params: {
   } catch {
     // Non-fatal
   }
+}
+
+let celebrationNonce = 0;
+let maintenanceEndsAt = '';
+
+export function triggerCelebration(): number {
+  celebrationNonce = Date.now();
+  return celebrationNonce;
+}
+
+export function getCelebrationState(): { celebrationNonce: number; maintenanceEndsAt: string } {
+  return { celebrationNonce, maintenanceEndsAt };
+}
+
+export function setMaintenanceEndsAt(iso: string): string {
+  maintenanceEndsAt = iso.trim().slice(0, 40);
+  return maintenanceEndsAt;
 }

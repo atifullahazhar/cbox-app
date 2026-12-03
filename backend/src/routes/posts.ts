@@ -98,6 +98,41 @@ postsRouter.get('/mine', async (req: AuthenticatedRequest, res) => {
   res.json({ posts: posts.map((p) => serializePost(p, viewerId)) });
 });
 
+
+postsRouter.get('/saved', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const rows = await prisma.savedPost.findMany({
+    where: { userId: viewerId },
+    include: { post: { include: postInclude(viewerId) } },
+    orderBy: { createdAt: 'desc' },
+    take: 40,
+  });
+  res.json({
+    posts: rows
+      .filter((r) => r.post && r.post.deletedAt === null)
+      .map((r) => ({ ...serializePost(r.post, viewerId), isSaved: true })),
+  });
+});
+
+postsRouter.post('/:id/bookmark', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const post = await prisma.post.findUnique({ where: { id: req.params.id } });
+  if (!post || post.deletedAt !== null) {
+    res.status(404).json({ error: 'Post not found.' });
+    return;
+  }
+  const existing = await prisma.savedPost.findUnique({
+    where: { userId_postId: { userId: viewerId, postId: post.id } },
+  });
+  if (existing) {
+    await prisma.savedPost.delete({ where: { id: existing.id } });
+    res.json({ ok: true, isSaved: false });
+  } else {
+    await prisma.savedPost.create({ data: { userId: viewerId, postId: post.id } });
+    res.json({ ok: true, isSaved: true });
+  }
+});
+
 postsRouter.get('/:id', async (req: AuthenticatedRequest, res) => {
   const viewerId = req.auth!.user.id;
   const post = await prisma.post.findUnique({
@@ -164,6 +199,22 @@ postsRouter.post('/', uploadLimiter, upload.single('image'), async (req: Authent
     });
 
     awardXp(req.auth!.user.id, 15);
+    const taggedMatches = (parsed.data.caption.match(/@([a-zA-Z0-9_.]{3,24})/g) || []).slice(0, 5);
+    for (const rawTag of taggedMatches) {
+      const uname = rawTag.slice(1).toLowerCase();
+      prisma.user.findUnique({ where: { usernameNormalized: uname }, select: { id: true } }).then((u) => {
+        if (u && u.id !== req.auth!.user.id) {
+          pushNotification({
+            userId: u.id,
+            type: 'POST_TAG',
+            title: `@${req.auth!.user.usernameDisplay} tagged you in a post 📸`,
+            body: parsed.data.caption.slice(0, 120),
+            actorName: req.auth!.user.primaryNickname,
+            linkTab: 'posts',
+          });
+        }
+      }).catch(() => {});
+    }
     res.status(201).json({ post: serializePost(created, req.auth!.user.id) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to publish post.' });

@@ -130,6 +130,11 @@ model User {
   showProfileViews    Boolean         @default(true)
   xp                  Int             @default(0)
   allowAnonQa         Boolean         @default(true)
+  dndEnabled          Boolean         @default(false)
+  dndStart            String          @default("23:00") @db.VarChar(8)
+  dndEnd              String          @default("07:00") @db.VarChar(8)
+  checkInStreak       Int             @default(0)
+  lastCheckInDate     String          @default("") @db.VarChar(16)
   isDemo              Boolean         @default(false)
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
@@ -183,6 +188,8 @@ model User {
   starredMessages     StarredMessage[]   @relation("UserStarredMessages")
   scheduledMessages   ScheduledMessage[] @relation("UserScheduledMessages")
   anonQuestions       AnonQuestion[]     @relation("UserAnonQuestions")
+  savedPosts          SavedPost[]        @relation("UserSavedPosts")
+  quickReplies        QuickReply[]       @relation("UserQuickReplies")
 
   @@index([usernameNormalized])
   @@index([phoneNormalized])
@@ -475,6 +482,7 @@ model Post {
   media        MediaAsset     @relation(fields: [mediaId], references: [id], onDelete: Cascade)
   likes        PostLike[]
   comments     PostComment[]
+  savedBy      SavedPost[]
   reports      SafetyReport[] @relation("PostReports")
 
   @@index([authorId, deletedAt, createdAt])
@@ -809,4 +817,30 @@ model AnonQuestion {
   recipient   User      @relation("UserAnonQuestions", fields: [recipientId], references: [id], onDelete: Cascade)
 
   @@index([recipientId, createdAt])
+}
+
+
+model SavedPost {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserSavedPosts", fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, createdAt])
+}
+
+model QuickReply {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String   @db.VarChar(32)
+  text      String   @db.VarChar(400)
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserQuickReplies", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

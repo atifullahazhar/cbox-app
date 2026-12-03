@@ -1,8 +1,8 @@
 {
   "name": "chatterbox-cb1",
-  "version": "2.3.0",
+  "version": "2.5.0",
   "private": true,
-  "description": "Chatterbox CB2.3 — 100 Themes, Social Chat, Official Events, Persistent Media & Developer Control",
+  "description": "Chatterbox CB2.5 — 100 Themes, Social Chat, Official Events, Persistent Media & Developer Control",
   "workspaces": [
     "backend",
     "frontend"

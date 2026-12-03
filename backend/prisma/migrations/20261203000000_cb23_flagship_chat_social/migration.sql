@@ -61,3 +61,34 @@ CREATE TABLE IF NOT EXISTS "AnonQuestion" (
     CONSTRAINT "AnonQuestion_recipientId_fkey" FOREIGN KEY ("recipientId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 CREATE INDEX IF NOT EXISTS "AnonQuestion_recipientId_createdAt_idx" ON "AnonQuestion"("recipientId", "createdAt");
+
+
+-- Chatterbox CB2.5 Extensions (Additive & Idempotent)
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "dndEnabled" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "dndStart" VARCHAR(8) NOT NULL DEFAULT '23:00';
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "dndEnd" VARCHAR(8) NOT NULL DEFAULT '07:00';
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "checkInStreak" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "lastCheckInDate" VARCHAR(16) NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS "SavedPost" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "postId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "SavedPost_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "SavedPost_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "SavedPost_postId_fkey" FOREIGN KEY ("postId") REFERENCES "Post"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "SavedPost_userId_postId_key" ON "SavedPost"("userId", "postId");
+CREATE INDEX IF NOT EXISTS "SavedPost_userId_createdAt_idx" ON "SavedPost"("userId", "createdAt");
+
+CREATE TABLE IF NOT EXISTS "QuickReply" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "label" VARCHAR(32) NOT NULL,
+    "text" VARCHAR(400) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "QuickReply_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "QuickReply_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "QuickReply_userId_createdAt_idx" ON "QuickReply"("userId", "createdAt");

@@ -61,6 +61,9 @@ const updateProfileSchema = z.object({
   interestTags: z.array(z.string().trim().min(1).max(24)).max(8).optional(),
   showProfileViews: z.boolean().optional(),
   allowAnonQa: z.boolean().optional(),
+  dndEnabled: z.boolean().optional(),
+  dndStart: z.string().max(8).optional(),
+  dndEnd: z.string().max(8).optional(),
 });
 
 export interface ProfileBadgeDTO {
@@ -224,6 +227,9 @@ profileRouter.patch('/me', async (req: AuthenticatedRequest, res) => {
   }
   if (parsed.data.showProfileViews !== undefined) updateData.showProfileViews = parsed.data.showProfileViews;
   if (parsed.data.allowAnonQa !== undefined) updateData.allowAnonQa = parsed.data.allowAnonQa;
+  if (parsed.data.dndEnabled !== undefined) updateData.dndEnabled = parsed.data.dndEnabled;
+  if (parsed.data.dndStart !== undefined) updateData.dndStart = parsed.data.dndStart;
+  if (parsed.data.dndEnd !== undefined) updateData.dndEnd = parsed.data.dndEnd;
 
   try {
     const updated = await prisma.user.update({ where: { id: req.auth!.user.id }, data: updateData });
@@ -719,6 +725,63 @@ profileRouter.post('/me/qa/:id/share-story', async (req: AuthenticatedRequest, r
 
 profileRouter.delete('/me/qa/:id', async (req: AuthenticatedRequest, res) => {
   await prisma.anonQuestion.deleteMany({ where: { id: req.params.id, recipientId: req.auth!.user.id } });
+  res.json({ ok: true });
+});
+
+
+// CB2.5 Daily Check-In Streak Rewards (+20 XP per day, 7-day cycle, no coins)
+profileRouter.post('/me/checkin', async (req: AuthenticatedRequest, res) => {
+  const user = req.auth!.user;
+  const today = new Date().toISOString().slice(0, 10);
+  if (user.lastCheckInDate === today) {
+    res.json({ alreadyCheckedIn: true, checkInStreak: user.checkInStreak, xpEarned: 0, profile: toSelfUserDTO(user) });
+    return;
+  }
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const nextStreak = user.lastCheckInDate === yesterday ? user.checkInStreak + 1 : 1;
+  const xpEarned = nextStreak % 7 === 0 ? 50 : 20;
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      checkInStreak: nextStreak,
+      lastCheckInDate: today,
+      xp: { increment: xpEarned },
+    },
+  });
+  res.json({ alreadyCheckedIn: false, checkInStreak: nextStreak, xpEarned, profile: toSelfUserDTO(updated) });
+});
+
+// CB2.5 Quick Reply Templates CRUD
+profileRouter.get('/me/quick-replies', async (req: AuthenticatedRequest, res) => {
+  const items = await prisma.quickReply.findMany({
+    where: { userId: req.auth!.user.id },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+  });
+  res.json({
+    quickReplies: items.map((q) => ({ id: q.id, label: q.label, text: q.text })),
+  });
+});
+
+profileRouter.post('/me/quick-replies', async (req: AuthenticatedRequest, res) => {
+  const schema = z.object({
+    label: z.string().trim().min(1).max(32),
+    text: z.string().trim().min(1).max(400),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Provide a short label and reply text.' });
+    return;
+  }
+  try { assertSafeText(parsed.data.label); assertSafeText(parsed.data.text); } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : 'Blocked by Safety Filter.' }); return; }
+  const created = await prisma.quickReply.create({
+    data: { userId: req.auth!.user.id, label: parsed.data.label, text: parsed.data.text },
+  });
+  res.status(201).json({ quickReply: { id: created.id, label: created.label, text: created.text } });
+});
+
+profileRouter.delete('/me/quick-replies/:id', async (req: AuthenticatedRequest, res) => {
+  await prisma.quickReply.deleteMany({ where: { id: req.params.id, userId: req.auth!.user.id } });
   res.json({ ok: true });
 });
 

@@ -49,6 +49,11 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onPickBanner,
 }) => {
   const frameCls = getAvatarFrameClass(user.avatarFrame);
+  const xpVal = user.xp ?? 0;
+  const lvl = user.level ?? 1;
+  const nextXp = lvl * lvl * 25;
+  const prevXp = (lvl - 1) * (lvl - 1) * 25;
+  const xpPct = Math.min(100, Math.max(8, Math.round(((xpVal - prevXp) / Math.max(1, nextXp - prevXp)) * 100)));
 
   return (
     <section className="relative rounded-2xl border border-cbox-border bg-cbox-surface overflow-hidden shadow-soft">
@@ -191,6 +196,16 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               )}
             </div>
             <p className="text-sm text-cbox-muted">@{user.username}</p>
+          </div>
+
+          <div className="max-w-xs space-y-1">
+            <div className="flex justify-between text-[10px] font-bold text-cbox-muted">
+              <span>Level {lvl} Progress</span>
+              <span className="text-cbox-accent">{xpVal} XP · {xpPct}%</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-cbox-elevated overflow-hidden">
+              <div className="h-full rounded-full bg-gradient-to-r from-cbox-accent to-cbox-violet transition-all duration-500" style={{ width: `${xpPct}%` }} />
+            </div>
           </div>
 
           <ProfileBadgeShelf badges={badges} />

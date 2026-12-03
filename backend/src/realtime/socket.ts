@@ -17,6 +17,7 @@ interface VcParticipant {
   muted: boolean;
   speaking?: boolean;
   screenSharing?: boolean;
+  handRaised?: boolean;
 }
 const vcRooms = new Map<string, Map<string, VcParticipant>>();
 
@@ -168,6 +169,28 @@ export function attachSocketServer(httpServer: HttpServer): Server {
         p.screenSharing = Boolean(payload?.screenSharing);
         broadcastVcRoom(channelId);
       }
+    });
+
+    socket.on('vc:raise-hand', (payload: { channelId?: string; handRaised?: boolean }) => {
+      const channelId = payload?.channelId || (socket.data.vcChannelId as string | undefined);
+      if (!channelId) return;
+      const room = vcRooms.get(channelId);
+      const p = room?.get(userId);
+      if (p) {
+        p.handRaised = Boolean(payload?.handRaised);
+        broadcastVcRoom(channelId);
+      }
+    });
+
+    socket.on('watchparty:sync', (payload: { roomId?: string; videoUrl?: string; action?: string }) => {
+      if (!payload?.roomId || !payload?.videoUrl) return;
+      socket.join(`wp:${payload.roomId}`);
+      io.to(`wp:${payload.roomId}`).emit('watchparty:update', {
+        roomId: payload.roomId,
+        videoUrl: payload.videoUrl,
+        action: payload.action || 'play',
+        by: nickname,
+      });
     });
 
     socket.on('vc:leave', (payload: { channelId?: string }) => {

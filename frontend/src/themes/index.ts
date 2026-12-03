@@ -57,6 +57,180 @@ export const THEME_CATEGORIES: string[] = [
 
 export const CHATTERBOX_THEMES: ThemeDefinition[] = [
   {
+    "key": "crystal-glass",
+    "name": "Crystal Minimal",
+    "emoji": "💎",
+    "tagline": "Apple Glass white & cobalt blue",
+    "category": "Apple Glass",
+    "isDark": false,
+    "swatch": [
+      "#f4f7fc",
+      "#ffffff",
+      "#007aff"
+    ],
+    "effect": "orbs",
+    "effectTier": "lite",
+    "palette": {
+      "bg": "244 247 252",
+      "surface": "255 255 255",
+      "elevated": "237 241 248",
+      "border": "218 225 236",
+      "text": "15 23 42",
+      "muted": "96 109 130",
+      "accent": "0 122 255",
+      "accentHover": "0 100 220",
+      "violet": "88 86 214",
+      "success": "22 163 74",
+      "danger": "239 68 68",
+      "warning": "245 158 11"
+    }
+  },
+  {
+    "key": "frost-blue-glass",
+    "name": "Frost Blue Glass",
+    "emoji": "❄️",
+    "tagline": "Icy sky glass & glowing orbs",
+    "category": "Apple Glass",
+    "isDark": false,
+    "swatch": [
+      "#eef6ff",
+      "#dbeafe",
+      "#0284c7"
+    ],
+    "effect": "aurora",
+    "effectTier": "high",
+    "palette": {
+      "bg": "238 246 255",
+      "surface": "255 255 255",
+      "elevated": "224 239 255",
+      "border": "191 219 254",
+      "text": "12 31 58",
+      "muted": "76 108 148",
+      "accent": "2 132 199",
+      "accentHover": "3 105 161",
+      "violet": "99 102 241",
+      "success": "16 185 129",
+      "danger": "239 68 68",
+      "warning": "245 158 11"
+    }
+  },
+  {
+    "key": "ice-rose-glass",
+    "name": "Ice Rose Glass",
+    "emoji": "🌸",
+    "tagline": "Frosted blush & sakura petals",
+    "category": "Apple Glass",
+    "isDark": false,
+    "swatch": [
+      "#fff5f8",
+      "#ffe4ec",
+      "#e11d48"
+    ],
+    "effect": "petals",
+    "effectTier": "high",
+    "palette": {
+      "bg": "255 245 248",
+      "surface": "255 255 255",
+      "elevated": "253 234 241",
+      "border": "249 208 222",
+      "text": "52 18 34",
+      "muted": "131 74 100",
+      "accent": "225 29 72",
+      "accentHover": "190 18 60",
+      "violet": "168 85 247",
+      "success": "22 163 74",
+      "danger": "225 29 72",
+      "warning": "217 119 6"
+    }
+  },
+  {
+    "key": "silver-mist-glass",
+    "name": "Silver Mist Pure",
+    "emoji": "🤍",
+    "tagline": "Zero-FX pure crystal speed",
+    "category": "Apple Glass",
+    "isDark": false,
+    "swatch": [
+      "#f8fafc",
+      "#e2e8f0",
+      "#0f172a"
+    ],
+    "effect": "none",
+    "effectTier": "normal",
+    "palette": {
+      "bg": "248 250 252",
+      "surface": "255 255 255",
+      "elevated": "241 245 249",
+      "border": "226 232 240",
+      "text": "15 23 42",
+      "muted": "100 116 139",
+      "accent": "0 122 255",
+      "accentHover": "0 98 204",
+      "violet": "79 70 229",
+      "success": "22 163 74",
+      "danger": "220 38 38",
+      "warning": "217 119 6"
+    }
+  },
+  {
+    "key": "midnight-glass",
+    "name": "Midnight Glass",
+    "emoji": "🌌",
+    "tagline": "Dark Apple Glass & electric blue",
+    "category": "Apple Glass",
+    "isDark": true,
+    "swatch": [
+      "#0a0f1d",
+      "#131c31",
+      "#0a84ff"
+    ],
+    "effect": "aurora",
+    "effectTier": "high",
+    "palette": {
+      "bg": "10 15 29",
+      "surface": "18 26 44",
+      "elevated": "27 38 62",
+      "border": "46 62 96",
+      "text": "245 248 255",
+      "muted": "148 163 184",
+      "accent": "10 132 255",
+      "accentHover": "56 160 255",
+      "violet": "125 122 255",
+      "success": "48 209 88",
+      "danger": "255 69 58",
+      "warning": "255 214 10"
+    }
+  },
+  {
+    "key": "champagne-frost-glass",
+    "name": "Champagne Frost",
+    "emoji": "🥂",
+    "tagline": "Warm pearl glass & gold tint",
+    "category": "Apple Glass",
+    "isDark": false,
+    "swatch": [
+      "#fdfaf5",
+      "#f6ede0",
+      "#d97706"
+    ],
+    "effect": "orbs",
+    "effectTier": "lite",
+    "palette": {
+      "bg": "253 250 245",
+      "surface": "255 255 255",
+      "elevated": "246 237 224",
+      "border": "234 218 196",
+      "text": "46 31 15",
+      "muted": "124 98 70",
+      "accent": "217 119 6",
+      "accentHover": "180 83 9",
+      "violet": "147 51 234",
+      "success": "22 163 74",
+      "danger": "220 38 38",
+      "warning": "217 119 6"
+    }
+  },
+  {
     "key": "midnight-neon",
     "name": "Midnight Neon",
     "emoji": "🌙",
@@ -2779,180 +2953,6 @@ export const CHATTERBOX_THEMES: ThemeDefinition[] = [
       "success": "22 163 74",
       "danger": "225 29 72",
       "warning": "217 119 6"
-    },
-    "effectTier": "normal"
-  },
-  {
-    "key": "nordic-frost",
-    "name": "Nordic Frost",
-    "emoji": "🏔️",
-    "tagline": "Scandinavian dark blue-grey",
-    "category": "Minimal & AMOLED",
-    "isDark": true,
-    "swatch": [
-      "#1a202c",
-      "#88c0d0",
-      "#81a1c1"
-    ],
-    "effect": "none",
-    "palette": {
-      "bg": "26 32 44",
-      "surface": "37 43 55",
-      "elevated": "49 54 65",
-      "border": "65 70 80",
-      "text": "241 245 249",
-      "muted": "148 163 184",
-      "accent": "136 192 208",
-      "accentHover": "157 203 216",
-      "violet": "129 161 193",
-      "success": "74 222 128",
-      "danger": "248 113 113",
-      "warning": "251 191 36"
-    },
-    "effectTier": "normal"
-  },
-  {
-    "key": "carbon-fiber",
-    "name": "Carbon Fiber",
-    "emoji": "🏎️",
-    "tagline": "Stealth carbon & racing red",
-    "category": "Minimal & AMOLED",
-    "isDark": true,
-    "swatch": [
-      "#0a0a0c",
-      "#ef4444",
-      "#f97316"
-    ],
-    "effect": "none",
-    "palette": {
-      "bg": "10 10 12",
-      "surface": "22 22 24",
-      "elevated": "34 34 36",
-      "border": "52 52 53",
-      "text": "241 245 249",
-      "muted": "148 163 184",
-      "accent": "239 68 68",
-      "accentHover": "242 102 102",
-      "violet": "249 115 22",
-      "success": "74 222 128",
-      "danger": "248 113 113",
-      "warning": "251 191 36"
-    },
-    "effectTier": "normal"
-  },
-  {
-    "key": "charcoal-soft",
-    "name": "Charcoal Soft",
-    "emoji": "✏️",
-    "tagline": "Easy-on-eyes matte charcoal",
-    "category": "Minimal & AMOLED",
-    "isDark": true,
-    "swatch": [
-      "#18181b",
-      "#a1a1aa",
-      "#38bdf8"
-    ],
-    "effect": "none",
-    "palette": {
-      "bg": "24 24 27",
-      "surface": "36 36 38",
-      "elevated": "47 47 50",
-      "border": "63 63 66",
-      "text": "241 245 249",
-      "muted": "148 163 184",
-      "accent": "161 161 170",
-      "accentHover": "178 178 185",
-      "violet": "56 189 248",
-      "success": "74 222 128",
-      "danger": "248 113 113",
-      "warning": "251 191 36"
-    },
-    "effectTier": "normal"
-  },
-  {
-    "key": "espresso-dark",
-    "name": "Espresso Dark",
-    "emoji": "🫘",
-    "tagline": "Warm dark roast & cream text",
-    "category": "Minimal & AMOLED",
-    "isDark": true,
-    "swatch": [
-      "#171311",
-      "#d6b48c",
-      "#f59e0b"
-    ],
-    "effect": "none",
-    "palette": {
-      "bg": "23 19 17",
-      "surface": "35 31 29",
-      "elevated": "46 43 41",
-      "border": "62 59 57",
-      "text": "241 245 249",
-      "muted": "148 163 184",
-      "accent": "214 180 140",
-      "accentHover": "221 194 161",
-      "violet": "245 158 11",
-      "success": "74 222 128",
-      "danger": "248 113 113",
-      "warning": "251 191 36"
-    },
-    "effectTier": "normal"
-  },
-  {
-    "key": "chalk-minimal",
-    "name": "Chalk Minimal",
-    "emoji": "⬜",
-    "tagline": "Soft off-white & cool indigo",
-    "category": "Minimal & AMOLED",
-    "isDark": false,
-    "swatch": [
-      "#f5f6f8",
-      "#4f46e5",
-      "#0ea5e9"
-    ],
-    "effect": "none",
-    "palette": {
-      "bg": "245 246 248",
-      "surface": "255 255 255",
-      "elevated": "232 232 246",
-      "border": "208 207 244",
-      "text": "30 27 46",
-      "muted": "91 86 112",
-      "accent": "79 70 229",
-      "accentHover": "68 60 197",
-      "violet": "14 165 233",
-      "success": "22 163 74",
-      "danger": "225 29 72",
-      "warning": "217 119 6"
-    },
-    "effectTier": "normal"
-  },
-  {
-    "key": "titanium",
-    "name": "Titanium",
-    "emoji": "⚙️",
-    "tagline": "Brushed dark metal & ice cyan",
-    "category": "Minimal & AMOLED",
-    "isDark": true,
-    "swatch": [
-      "#111418",
-      "#38bdf8",
-      "#94a3b8"
-    ],
-    "effect": "none",
-    "palette": {
-      "bg": "17 20 24",
-      "surface": "29 32 36",
-      "elevated": "41 44 47",
-      "border": "57 60 63",
-      "text": "241 245 249",
-      "muted": "148 163 184",
-      "accent": "56 189 248",
-      "accentHover": "92 201 249",
-      "violet": "148 163 184",
-      "success": "74 222 128",
-      "danger": "248 113 113",
-      "warning": "251 191 36"
     },
     "effectTier": "normal"
   }

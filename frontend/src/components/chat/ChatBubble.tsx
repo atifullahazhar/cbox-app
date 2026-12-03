@@ -52,6 +52,8 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState(message.content);
   const [speed, setSpeed] = useState<1 | 1.5 | 2>(1);
+  const [heartPop, setHeartPop] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const isDeleted = Boolean(message.deletedAt);
@@ -88,7 +90,19 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
       <div
         className={`flex items-end gap-1.5 max-w-[88%] sm:max-w-[74%] ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}
         onDoubleClick={() => {
-          if (!isDeleted && onReact) onReact('❤️');
+          if (!isDeleted && onReact) {
+            onReact('❤️');
+            setHeartPop(true);
+            window.setTimeout(() => setHeartPop(false), 750);
+          }
+        }}
+        onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
+        onTouchEnd={(e) => {
+          if (touchStartX.current !== null && !isDeleted && onReply) {
+            const dx = e.changedTouches[0].clientX - touchStartX.current;
+            if (dx > 55) onReply();
+          }
+          touchStartX.current = null;
         }}
         onClick={() => setShowActions((v) => !v)}
       >
@@ -97,7 +111,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
             isDeleted
               ? 'bg-cbox-elevated/60 text-cbox-muted italic border border-cbox-border'
               : isOwn
-                ? 'bg-gradient-to-br from-cbox-accent to-cbox-accent-hover text-slate-950 rounded-br-sm font-medium shadow-md'
+                ? 'relative bg-gradient-to-br from-cbox-accent to-cbox-accent-hover text-white rounded-br-sm font-medium shadow-md'
                 : 'bg-cbox-surface/95 text-cbox-text border border-cbox-border rounded-bl-sm shadow-sm backdrop-blur-sm'
           } ${message.deliveryState === 'FAILED' ? 'opacity-80 ring-1 ring-cbox-danger' : ''}`}
         >
@@ -221,7 +235,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
               {message.content && (() => {
                 const cst = isCustomStickerMessage(message.content);
                 if (cst) {
-                  return <img src={cst.url} alt={cst.label} loading="lazy" decoding="async" className="h-32 w-32 object-contain rounded-2xl drop-shadow-md my-0.5" />;
+                  return <img src={cst.url} alt={cst.label} loading="lazy" decoding="async" className="h-32 w-32 object-contain rounded-2xl drop-shadow-md my-0.5 cb-pop-in" />;
                 }
                 const st = isStickerMessage(message.content);
                 if (st) {
@@ -232,7 +246,18 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                     </div>
                   );
                 }
-                return <p className="whitespace-pre-wrap">{message.content}</p>;
+                const urlMatch = message.content.match(/https?:\/\/[^\s]+/i);
+                return (
+                  <div className="space-y-1">
+                    {heartPop && <span className="pointer-events-none absolute -top-3 right-2 text-xl cb-heart-burst">❤️</span>}
+                    <p className="whitespace-pre-wrap">{message.content}</p>
+                    {urlMatch && (
+                      <a href={urlMatch[0]} target="_blank" rel="noopener noreferrer" className="block px-2.5 py-1 rounded-xl bg-black/10 text-[11px] underline truncate">
+                        🔗 {urlMatch[0]}
+                      </a>
+                    )}
+                  </div>
+                );
               })()}
             </>
           )}

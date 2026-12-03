@@ -41,6 +41,11 @@ export interface SafeUser {
   xp?: number;
   level?: number;
   allowAnonQa?: boolean;
+  dndEnabled?: boolean;
+  dndStart?: string;
+  dndEnd?: string;
+  checkInStreak?: number;
+  lastCheckInDate?: string;
   isCloseFriend?: boolean;
   isDemo?: boolean;
   createdAt?: string;
@@ -123,6 +128,7 @@ export interface CommunityMessage {
   mediaUrl?: string | null;
   mediaKind?: 'IMAGE' | 'AUDIO' | 'VIDEO' | null;
   isPinned?: boolean;
+  isSaved?: boolean;
   senderRole: GroupRank;
   sender: SafeUser;
   createdAt: string;
@@ -355,4 +361,10 @@ export interface WhatsNewInfo {
   version: string;
   title: string;
   highlights: string[];
+}
+
+export interface QuickReplyItem {
+  id: string;
+  label: string;
+  text: string;
 }

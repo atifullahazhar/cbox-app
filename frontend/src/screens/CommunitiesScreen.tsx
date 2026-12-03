@@ -16,6 +16,8 @@ import {
   Users,
   Volume2,
   MonitorUp,
+  Hand,
+  Tv,
 } from 'lucide-react';
 import type {
   CommunityChannel,
@@ -51,6 +53,7 @@ interface VcPeer {
   muted: boolean;
   speaking?: boolean;
   screenSharing?: boolean;
+  handRaised?: boolean;
 }
 
 const BANNERS = [
@@ -100,6 +103,10 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
   const [vcPeers, setVcPeers] = useState<VcPeer[]>([]);
   const [vcMuted, setVcMuted] = useState(false);
   const [vcScreenSharing, setVcScreenSharing] = useState(false);
+  const [vcHandRaised, setVcHandRaised] = useState(false);
+  const [watchPartyOpen, setWatchPartyOpen] = useState(false);
+  const [watchPartyInput, setWatchPartyInput] = useState('');
+  const [watchPartyEmbed, setWatchPartyEmbed] = useState<string | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const vcStreamRef = useRef<MediaStream | null>(null);
 
@@ -516,6 +523,29 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                     <MonitorUp className="h-3.5 w-3.5" />
                     {vcScreenSharing ? 'Stop Share' : 'Share Screen'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!activeVcId) return;
+                      const next = !vcHandRaised;
+                      setVcHandRaised(next);
+                      getSocket()?.emit('vc:raise-hand', { channelId: activeVcId, handRaised: next });
+                    }}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                      vcHandRaised ? 'bg-amber-400 text-slate-950 border-amber-400' : 'border-cbox-border bg-cbox-elevated text-cbox-text'
+                    }`}
+                  >
+                    <Hand className="h-3.5 w-3.5" />
+                    {vcHandRaised ? 'Lower Hand' : 'Raise Hand'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWatchPartyOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border border-cbox-accent/40 bg-cbox-accent/15 text-cbox-accent"
+                  >
+                    <Tv className="h-3.5 w-3.5" />
+                    Watch Party
+                  </button>
                     <button type="button" onClick={leaveVoiceChannel} className="p-1.5 rounded-lg bg-cbox-danger/20 text-cbox-danger">
                       <PhoneOff className="h-3.5 w-3.5" />
                     </button>
@@ -525,7 +555,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                   {vcPeers.map((p) => (
                     <div key={p.userId} className="flex items-center justify-between text-[11px] text-cbox-text">
                       <span className="truncate">{p.nickname}</span>
-                      <span>{p.screenSharing ? '🖥️ ' : ''}{p.muted ? '🔇' : p.speaking ? '🟢🎙️' : '🎙️'}</span>
+                      <span>{p.handRaised ? '✋ ' : ''}{p.screenSharing ? '🖥️ ' : ''}{p.muted ? '🔇' : p.speaking ? '🟢🎙️' : '🎙️'}</span>
                     </div>
                   ))}
                 </div>

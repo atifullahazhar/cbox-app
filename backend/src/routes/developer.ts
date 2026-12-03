@@ -19,6 +19,9 @@ import {
   getSafetyBlocksCount,
   getWhatsNew,
   setWhatsNew,
+  triggerCelebration,
+  getCelebrationState,
+  setMaintenanceEndsAt,
   removeCustomBlockedWord,
   removeReservedUsername,
   setPlatformAnnouncement,
@@ -35,6 +38,7 @@ developerRouter.get('/public-state', (_req: AuthenticatedRequest, res) => {
     announcement: getPlatformAnnouncement(),
     featureFlags: getPlatformFeatureFlags(),
     whatsNew: getWhatsNew(),
+    ...getCelebrationState(),
   });
 });
 
@@ -484,4 +488,15 @@ developerRouter.post('/whats-new', (req: AuthenticatedRequest, res) => {
   }
   const updated = setWhatsNew(parsed.data);
   res.json({ ok: true, whatsNew: updated });
+});
+
+developerRouter.post('/celebrate', (_req: AuthenticatedRequest, res) => {
+  const nonce = triggerCelebration();
+  res.json({ ok: true, celebrationNonce: nonce });
+});
+
+developerRouter.post('/maintenance-timer', (req: AuthenticatedRequest, res) => {
+  const endsAt = typeof req.body?.endsAt === 'string' ? req.body.endsAt : '';
+  const saved = setMaintenanceEndsAt(endsAt);
+  res.json({ ok: true, maintenanceEndsAt: saved });
 });
