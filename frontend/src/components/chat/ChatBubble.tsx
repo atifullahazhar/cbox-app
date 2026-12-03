@@ -148,6 +148,29 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
             </form>
           ) : (
             <>
+              {message.isViewOnce ? (
+                message.viewedAt ? (
+                  <div className="flex items-center gap-2 py-1 text-xs opacity-75 italic">
+                    <Eye className="h-4 w-4" />
+                    <span>Opened · View-Once media expired</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenViewOnce?.();
+                    }}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition mb-1 ${
+                      isOwn ? 'border-slate-950/30 bg-slate-950/15 text-slate-950' : 'border-cbox-accent/40 bg-cbox-accent/15 text-cbox-accent'
+                    }`}
+                  >
+                    <Eye className="h-4 w-4" />
+                    <span>1x View-Once {message.mediaKind === 'VIDEO' ? 'Video' : 'Photo'} · Tap to Open</span>
+                  </button>
+                )
+              ) : (
+                <>
               {/* In-Chat Image */}
               {message.mediaKind === 'IMAGE' && message.mediaUrl && (
                 <a href={message.mediaUrl} target="_blank" rel="noreferrer" className="block mb-1.5">
@@ -190,6 +213,9 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                     {speed}x
                   </button>
                 </div>
+              )}
+
+                </>
               )}
 
               {message.content && (() => {

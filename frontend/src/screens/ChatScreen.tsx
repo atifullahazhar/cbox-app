@@ -12,6 +12,10 @@ import {
   EyeOff,
   Phone,
   Video,
+  Star,
+  Clock,
+  ChevronDown,
+  Trash2,
 } from 'lucide-react';
 import type {
   ChatMessage,
