@@ -20,6 +20,7 @@ import type {
   FriendRequestItem,
   LookupResult,
   SafeUser,
+  ScheduledMessageItem,
 } from '../types';
 import { apiFetch, apiUploadWithProgress } from '../lib/api';
 import { getSocket } from '../lib/socket';
@@ -93,6 +94,15 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const [publicSearch, setPublicSearch] = useState('');
   const [inChatSearchOpen, setInChatSearchOpen] = useState(false);
   const [inChatSearch, setInChatSearch] = useState('');
+  const [starredModalOpen, setStarredModalOpen] = useState(false);
+  const [starredMsgs, setStarredMsgs] = useState<ChatMessage[]>([]);
+  const [forwardMsg, setForwardMsg] = useState<ChatMessage | null>(null);
+  const [viewOncePopup, setViewOncePopup] = useState<{ url: string; kind: string } | null>(null);
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [scheduledList, setScheduledList] = useState<ScheduledMessageItem[]>([]);
+  const [schedText, setSchedText] = useState('');
+  const [schedTime, setSchedTime] = useState('');
+  const [showScrollBtn, setShowScrollBtn] = useState(false);
 
   function syncTotalBadge(friendList: FriendListItem[], reqList: FriendRequestItem[]) {
     const unread = friendList.reduce((acc, f) => acc + (f.unreadCount || 0), 0);
@@ -345,7 +355,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
     }
   }
 
-  async function handleSendMedia(file: File, caption: string) {
+  async function handleSendMedia(file: File, caption: string, isViewOnce = false) {
     if (!activeConversationId) return;
     const fd = new FormData();
     fd.append('file', file);
@@ -547,6 +557,31 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             <Video className="h-4 w-4" />
           </button>
 
+          <button
+            type="button"
+            onClick={async () => {
+              setStarredModalOpen(true);
+              try {
+                const r = await apiFetch<{ messages: ChatMessage[] }>('/api/chat/starred');
+                setStarredMsgs(r.messages || []);
+              } catch {}
+            }}
+            title="Starred Messages"
+            className="p-2 rounded-xl bg-cbox-elevated border border-cbox-border text-amber-400 hover:bg-amber-500/15 transition"
+          >
+            <Star className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setInChatSearchOpen((v) => !v);
+              setInChatSearch('');
+            }}
+            title="Search in chat"
+            className={`p-2 rounded-xl border transition ${inChatSearchOpen ? 'bg-cbox-accent/15 border-cbox-accent text-cbox-accent' : 'bg-cbox-elevated border-cbox-border text-cbox-muted hover:text-cbox-text'}`}
+          >
+            <Search className="h-3.5 w-3.5" />
+          </button>
           <button type="button" onClick={() => setWallpaperOpen(true)} title="Chat Wallpaper" className="px-2 py-1.5 rounded-xl bg-cbox-elevated border border-cbox-border text-[11px] font-semibold text-cbox-accent">BG</button>
           <label className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-cbox-elevated border border-cbox-border text-[11px] text-cbox-muted">
             <Timer className="h-3.5 w-3.5 text-cbox-violet" />
@@ -585,7 +620,13 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-cbox-bg/50">
+      <div
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setShowScrollBtn(el.scrollHeight - el.scrollTop - el.clientHeight > 180);
+        }}
+        className={`relative flex-1 overflow-y-auto p-4 space-y-2.5 ${getWallpaperClass(chatWallpaper)}`}
+      >
         {inChatSearchOpen && (
           <div className="mb-2 flex items-center gap-2">
             <input
@@ -610,23 +651,72 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             description="Send text, photos, voice notes, or tap the phone/video icon to call."
           />
         ) : (
-          messages.map((m) => (
-            <ChatBubble
-              key={m.id}
-              message={m}
-              isOwn={m.senderId === currentUser.id}
-              currentUserId={currentUser.id}
-              friendName={activeFriend.friend.primaryNickname}
-              onRetry={m.deliveryState === 'FAILED' ? () => sendMessage(m.content, m.id) : undefined}
-              onReply={() => setReplyTo(m)}
-              onReact={(emoji) => handleReact(m.id, emoji)}
-              onEdit={m.senderId === currentUser.id ? (txt) => handleEditMessage(m.id, txt) : undefined}
-              onDelete={m.senderId === currentUser.id ? () => handleDeleteMessage(m.id) : undefined}
-            />
-          ))
+          (inChatSearch.trim()
+            ? messages.filter((m) => m.content.toLowerCase().includes(inChatSearch.trim().toLowerCase()))
+            : messages
+          ).map((m, idx, arr) => {
+            const dayStr = new Date(m.createdAt).toDateString();
+            const prevDayStr = idx > 0 ? new Date(arr[idx - 1].createdAt).toDateString() : null;
+            const todayStr = new Date().toDateString();
+            const yestStr = new Date(Date.now() - 86400000).toDateString();
+            const dayLabel = dayStr === todayStr ? 'Today' : dayStr === yestStr ? 'Yesterday' : new Date(m.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            return (
+              <React.Fragment key={m.id}>
+                {dayStr !== prevDayStr && (
+                  <div className="flex justify-center my-2">
+                    <span className="px-3 py-0.5 rounded-full bg-cbox-surface/90 border border-cbox-border text-[10px] font-bold text-cbox-muted shadow-sm backdrop-blur-sm">
+                      {dayLabel}
+                    </span>
+                  </div>
+                )}
+                <ChatBubble
+                  message={m}
+                  isOwn={m.senderId === currentUser.id}
+                  currentUserId={currentUser.id}
+                  friendName={activeFriend.friend.primaryNickname}
+                  onRetry={m.deliveryState === 'FAILED' ? () => sendMessage(m.content, m.id) : undefined}
+                  onReply={() => setReplyTo(m)}
+                  onReact={(emoji) => handleReact(m.id, emoji)}
+                  onEdit={m.senderId === currentUser.id ? (txt) => handleEditMessage(m.id, txt) : undefined}
+                  onDelete={m.senderId === currentUser.id ? () => handleDeleteMessage(m.id) : undefined}
+                  onStar={async () => {
+                    try {
+                      const r = await apiFetch<{ isStarred: boolean }>(`/api/chat/messages/${m.id}/star`, { method: 'POST' });
+                      setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, isStarred: r.isStarred } : x)));
+                      onNotify(r.isStarred ? 'Message starred ⭐' : 'Removed from starred', 'info');
+                    } catch {}
+                  }}
+                  onForward={() => setForwardMsg(m)}
+                  onOpenViewOnce={async () => {
+                    try {
+                      const r = await apiFetch<{ mediaUrl: string | null; mediaKind: string }>(`/api/chat/messages/${m.id}/view-once`, { method: 'POST' });
+                      if (r.mediaUrl) {
+                        setViewOncePopup({ url: r.mediaUrl, kind: r.mediaKind || 'IMAGE' });
+                      }
+                      if (m.senderId !== currentUser.id) {
+                        setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, viewedAt: new Date().toISOString(), mediaUrl: null } : x)));
+                      }
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'View-once media already expired.', 'error');
+                    }
+                  }}
+                />
+              </React.Fragment>
+            );
+          })
         )}
         {friendTyping && <div className="text-xs text-cbox-muted italic px-2">{activeFriend.friend.primaryNickname} is typing…</div>}
         <div ref={messagesEndRef} />
+        {showScrollBtn && (
+          <button
+            type="button"
+            onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
+            className="sticky bottom-3 left-full -translate-x-2 z-20 h-9 w-9 rounded-full bg-cbox-accent text-slate-950 shadow-lg flex items-center justify-center hover:scale-105 transition"
+            title="Scroll to latest"
+          >
+            <ChevronDown className="h-5 w-5" />
+          </button>
+        )}
       </div>
 
       <MessageComposer
@@ -637,6 +727,14 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         onTypingChange={handleTypingChange}
         onSend={(txt) => sendMessage(txt)}
         onSendMedia={handleSendMedia}
+        onOpenSchedule={async () => {
+          if (!activeConversationId) return;
+          setScheduleModalOpen(true);
+          try {
+            const r = await apiFetch<{ scheduled: ScheduledMessageItem[] }>(`/api/chat/conversations/${activeConversationId}/scheduled`);
+            setScheduledList(r.scheduled || []);
+          } catch {}
+        }}
       />
     </section>
   ) : (
@@ -915,6 +1013,140 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
               <p className="text-[11px] font-semibold text-cbox-text">{w.name}</p>
             </button>
           ))}
+        </div>
+      </Modal>
+
+      <Modal open={starredModalOpen} onClose={() => setStarredModalOpen(false)} title={`Starred Messages (${starredMsgs.length})`} maxWidthClass="max-w-md">
+        {starredMsgs.length === 0 ? (
+          <p className="text-xs text-cbox-muted py-6 text-center">No starred messages yet. Tap the ⭐ icon on any message to save it here!</p>
+        ) : (
+          <div className="space-y-2.5 max-h-80 overflow-y-auto">
+            {starredMsgs.map((m) => (
+              <div key={m.id} className="p-3 rounded-xl border border-cbox-border bg-cbox-elevated/50 space-y-1">
+                <p className="text-xs text-cbox-text whitespace-pre-wrap">{m.content || (m.mediaKind ? `[${m.mediaKind}]` : '')}</p>
+                <p className="text-[10px] text-cbox-muted">{new Date(m.createdAt).toLocaleString()}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={Boolean(forwardMsg)} onClose={() => setForwardMsg(null)} title="Forward Message" maxWidthClass="max-w-sm">
+        <div className="space-y-3">
+          {forwardMsg && (
+            <p className="text-xs text-cbox-muted bg-cbox-elevated/50 p-2.5 rounded-xl border border-cbox-border line-clamp-2">
+              {forwardMsg.content || 'Media message'}
+            </p>
+          )}
+          <div className="divide-y divide-cbox-border max-h-64 overflow-y-auto">
+            {friends.filter((f) => f.conversationId).map((f) => (
+              <button
+                key={f.friend.id}
+                type="button"
+                onClick={async () => {
+                  if (!forwardMsg || !f.conversationId) return;
+                  try {
+                    await apiFetch(`/api/chat/messages/${forwardMsg.id}/forward`, {
+                      method: 'POST',
+                      body: JSON.stringify({ targetConversationId: f.conversationId }),
+                    });
+                    onNotify(`Forwarded to ${f.friend.primaryNickname}!`, 'success');
+                    setForwardMsg(null);
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'Forward failed.', 'error');
+                  }
+                }}
+                className="w-full py-2.5 px-2 flex items-center justify-between gap-2 hover:bg-cbox-elevated/50 rounded-xl text-left"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Avatar src={f.friend.avatarUrl} name={f.friend.primaryNickname} size="sm" />
+                  <span className="text-xs font-bold text-cbox-text truncate">{f.friend.primaryNickname}</span>
+                </div>
+                <span className="text-[11px] font-bold text-cbox-accent">Send</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={Boolean(viewOncePopup)} onClose={() => setViewOncePopup(null)} title="1x View-Once Media" maxWidthClass="max-w-md">
+        {viewOncePopup && (
+          <div className="space-y-3 text-center">
+            {viewOncePopup.kind === 'VIDEO' ? (
+              <video src={viewOncePopup.url} controls autoPlay className="max-h-80 w-full rounded-xl bg-black" />
+            ) : (
+              <img src={viewOncePopup.url} alt="View once" className="max-h-80 mx-auto rounded-xl object-contain" />
+            )}
+            <p className="text-[11px] text-amber-400 font-semibold">Once closed, this media cannot be viewed again.</p>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={scheduleModalOpen} onClose={() => setScheduleModalOpen(false)} title="Schedule Message ⏰" maxWidthClass="max-w-md">
+        <div className="space-y-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!activeConversationId || !schedText.trim() || !schedTime) return;
+              try {
+                const res = await apiFetch<{ scheduled: ScheduledMessageItem }>(`/api/chat/conversations/${activeConversationId}/scheduled`, {
+                  method: 'POST',
+                  body: JSON.stringify({ content: schedText.trim(), sendAt: new Date(schedTime).toISOString() }),
+                });
+                setScheduledList((prev) => [...prev, res.scheduled]);
+                setSchedText('');
+                setSchedTime('');
+                onNotify('Message scheduled! ⏰', 'success');
+              } catch (err) {
+                onNotify(err instanceof Error ? err.message : 'Could not schedule message.', 'error');
+              }
+            }}
+            className="space-y-2.5"
+          >
+            <input
+              type="text"
+              required
+              maxLength={2000}
+              value={schedText}
+              onChange={(e) => setSchedText(e.target.value)}
+              placeholder="Write message to auto-send..."
+              className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text"
+            />
+            <input
+              type="datetime-local"
+              required
+              value={schedTime}
+              onChange={(e) => setSchedTime(e.target.value)}
+              className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text"
+            />
+            <button type="submit" className="w-full py-2 rounded-xl bg-cbox-accent text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5">
+              <Clock className="h-3.5 w-3.5" /> Schedule Message
+            </button>
+          </form>
+
+          {scheduledList.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-cbox-border">
+              <p className="text-[11px] font-bold text-cbox-muted uppercase">Pending Scheduled ({scheduledList.length})</p>
+              {scheduledList.map((s) => (
+                <div key={s.id} className="p-2.5 rounded-xl bg-cbox-elevated/50 border border-cbox-border flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="text-cbox-text truncate">{s.content}</p>
+                    <p className="text-[10px] text-cbox-accent">{new Date(s.sendAt).toLocaleString()}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await apiFetch(`/api/chat/scheduled/${s.id}`, { method: 'DELETE' }).catch(() => {});
+                      setScheduledList((prev) => prev.filter((x) => x.id !== s.id));
+                    }}
+                    className="p-1 text-cbox-danger"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </Modal>
 

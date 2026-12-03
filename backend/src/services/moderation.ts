@@ -1,3 +1,5 @@
+import { prisma } from '../db/prisma.js';
+import { emitToUser } from '../realtime/socket.js';
 import sharp from 'sharp';
 
 const BLOCKED_MSG =
@@ -339,5 +341,78 @@ export async function assertSafeImageBuffer(
     }
   } catch (err) {
     if (err instanceof Error && err.message.includes('Safety Filter')) throw err;
+  }
+}
+
+
+// ==================== CB2.3 WHAT'S NEW CHANGELOG & ENGAGEMENT HELPERS ====================
+export interface WhatsNewState {
+  version: string;
+  title: string;
+  highlights: string[];
+}
+
+let whatsNewState: WhatsNewState = {
+  version: 'CB2.3',
+  title: 'Chatterbox CB2.3 — Next-Gen Chat & Social Pack',
+  highlights: [
+    'Redesigned Glassmorphic Chat UI with Date Dividers & Scroll-to-Bottom',
+    'Notifications Center (Bell), Daily Chat Streaks & XP Levels Leaderboard',
+    'View-Once Photos/Videos, Starred Messages, Forwarding & Scheduled Messages',
+    'Anonymous Q&A Box (Share to Story), Clickable #Hashtags & VC Screen Share',
+  ],
+};
+
+export function getWhatsNew(): WhatsNewState {
+  return whatsNewState;
+}
+
+export function setWhatsNew(next: Partial<WhatsNewState>): WhatsNewState {
+  whatsNewState = {
+    version: (next.version || whatsNewState.version).trim().slice(0, 16) || 'CB2.3',
+    title: (next.title || whatsNewState.title).trim().slice(0, 100),
+    highlights: Array.isArray(next.highlights)
+      ? next.highlights.map((h) => String(h).trim()).filter(Boolean).slice(0, 8)
+      : whatsNewState.highlights,
+  };
+  return whatsNewState;
+}
+
+export function awardXp(userId: string, amount: number): void {
+  if (!userId || amount <= 0) return;
+  prisma.user.update({ where: { id: userId }, data: { xp: { increment: amount } } }).catch(() => {});
+}
+
+export async function pushNotification(params: {
+  userId: string;
+  type: string;
+  title: string;
+  body?: string;
+  actorName?: string;
+  linkTab?: string;
+}): Promise<void> {
+  try {
+    const created = await prisma.notification.create({
+      data: {
+        userId: params.userId,
+        type: params.type.slice(0, 32),
+        title: params.title.slice(0, 120),
+        body: (params.body || '').slice(0, 280),
+        actorName: (params.actorName || '').slice(0, 48),
+        linkTab: (params.linkTab || 'profile').slice(0, 24),
+      },
+    });
+    emitToUser(params.userId, 'notification:new', {
+      id: created.id,
+      type: created.type,
+      title: created.title,
+      body: created.body,
+      actorName: created.actorName,
+      linkTab: created.linkTab,
+      isRead: false,
+      createdAt: created.createdAt.toISOString(),
+    });
+  } catch {
+    // Non-fatal
   }
 }

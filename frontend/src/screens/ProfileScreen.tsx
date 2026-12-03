@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AnonQuestionItem,
   PostAudience,
   PostItem,
   ProfileBadgeItem,
@@ -31,6 +32,7 @@ import {
   INTEREST_SUGGESTIONS,
   MUSIC_PRESETS,
   PROFILE_EFFECTS,
+  LeaderboardModal,
   ProfileShareCardModal,
   RankBadges,
 } from '../components/ui/RankBadge';
@@ -73,6 +75,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [highlights, setHighlights] = useState<StoryHighlightItem[]>([]);
   const [viewsCount, setViewsCount] = useState<number | null>(stats.profileViewsCount ?? null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [qaOpen, setQaOpen] = useState(false);
+  const [qaList, setQaList] = useState<AnonQuestionItem[]>([]);
+  const [qaAnswers, setQaAnswers] = useState<Record<string, string>>({});
   const [visitorsOpen, setVisitorsOpen] = useState(false);
   const [visitors, setVisitors] = useState<ProfileVisitorItem[]>([]);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -391,6 +397,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenCustomize={openCustomize}
         onOpenShareCard={() => setShareOpen(true)}
+        onOpenLeaderboard={() => setLeaderboardOpen(true)}
+        onOpenAnonQa={async () => {
+          setQaOpen(true);
+          try {
+            const r = await apiFetch<{ questions: AnonQuestionItem[] }>('/api/profile/me/qa');
+            setQaList(r.questions || []);
+          } catch {}
+        }}
         onOpenVisitors={async () => {
           setVisitorsOpen(true);
           try {
@@ -954,6 +968,67 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   {new Date(v.viewedAt).toLocaleDateString()}
                 </span>
               </button>
+            ))}
+          </div>
+        )}
+      </Modal>
+
+      <LeaderboardModal open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} onSelectUser={(u) => setViewUsername(u)} />
+
+      <Modal open={qaOpen} onClose={() => setQaOpen(false)} title={`Anonymous Q&A Inbox (${qaList.length}) ❓`} maxWidthClass="max-w-md">
+        {qaList.length === 0 ? (
+          <p className="text-xs text-cbox-muted py-6 text-center">No anonymous questions yet. Friends can send you questions from your Profile!</p>
+        ) : (
+          <div className="space-y-3 max-h-96 overflow-y-auto">
+            {qaList.map((q) => (
+              <div key={q.id} className="p-3 rounded-2xl border border-cbox-border bg-cbox-elevated/40 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-xs font-bold text-cbox-text">❓ {q.question}</p>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await apiFetch(`/api/profile/me/qa/${q.id}`, { method: 'DELETE' }).catch(() => {});
+                      setQaList((prev) => prev.filter((x) => x.id !== q.id));
+                    }}
+                    className="p-1 text-cbox-muted hover:text-cbox-danger"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {q.answer ? (
+                  <p className="text-[11px] text-cbox-success font-semibold">Shared to Story: {q.answer}</p>
+                ) : (
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={qaAnswers[q.id] || ''}
+                      onChange={(e) => setQaAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                      placeholder="Write your reply..."
+                      className="flex-1 rounded-xl bg-cbox-surface border border-cbox-border px-2.5 py-1.5 text-xs text-cbox-text"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ans = (qaAnswers[q.id] || '').trim();
+                        if (!ans) return;
+                        try {
+                          await apiFetch(`/api/profile/me/qa/${q.id}/share-story`, {
+                            method: 'POST',
+                            body: JSON.stringify({ answer: ans }),
+                          });
+                          setQaList((prev) => prev.map((x) => (x.id === q.id ? { ...x, answer: ans } : x)));
+                          onNotify('Reply shared to your 24h Story! ✨', 'success');
+                        } catch (err) {
+                          onNotify(err instanceof Error ? err.message : 'Failed to share.', 'error');
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-cbox-accent text-slate-950 text-[11px] font-bold shrink-0"
+                    >
+                      Share Story
+                    </button>
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         )}

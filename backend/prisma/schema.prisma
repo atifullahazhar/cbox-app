@@ -128,6 +128,8 @@ model User {
   bioLinks            Json?
   interestTags        String[]        @default([])
   showProfileViews    Boolean         @default(true)
+  xp                  Int             @default(0)
+  allowAnonQa         Boolean         @default(true)
   isDemo              Boolean         @default(false)
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
@@ -177,6 +179,10 @@ model User {
   moderationPrefsTarget UserModerationPref[] @relation("UserModPrefsTarget")
   customStickers      CustomSticker[]    @relation("UserCustomStickers")
   bugReports          BugReport[]        @relation("UserBugReports")
+  notifications       Notification[]     @relation("UserNotifications")
+  starredMessages     StarredMessage[]   @relation("UserStarredMessages")
+  scheduledMessages   ScheduledMessage[] @relation("UserScheduledMessages")
+  anonQuestions       AnonQuestion[]     @relation("UserAnonQuestions")
 
   @@index([usernameNormalized])
   @@index([phoneNormalized])
@@ -318,6 +324,8 @@ model Conversation {
   hiddenByB             Boolean   @default(false)
   disappearAfterSeconds Int       @default(0)
   wallpaper             String    @default("default") @db.VarChar(32)
+  streakCount           Int       @default(0)
+  lastStreakDate        String    @default("") @db.VarChar(16)
   lastMessageAt         DateTime?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
@@ -325,6 +333,7 @@ model Conversation {
   userA                 User      @relation("ConversationUserA", fields: [userAId], references: [id], onDelete: Cascade)
   userB                 User      @relation("ConversationUserB", fields: [userBId], references: [id], onDelete: Cascade)
   messages              Message[]
+  scheduledMessages     ScheduledMessage[]
 
   @@unique([userAId, userBId])
   @@index([userAId, lastMessageAt])
@@ -341,6 +350,8 @@ model Message {
   mediaKind      String?              @db.VarChar(16)
   replyToId      String?
   deliveryState  MessageDeliveryState @default(SENT)
+  isViewOnce     Boolean              @default(false)
+  viewedAt       DateTime?
   expiresAt      DateTime?
   editedAt       DateTime?
   deletedAt      DateTime?
@@ -352,6 +363,7 @@ model Message {
   replyTo        Message?             @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
   replies        Message[]            @relation("MessageReplies")
   reactions      MessageReaction[]
+  starredBy      StarredMessage[]
 
   @@index([conversationId, createdAt])
   @@index([senderId])
@@ -738,4 +750,63 @@ model BugReport {
 
   @@index([status, createdAt])
   @@index([reporterId])
+}
+
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   @db.VarChar(32)
+  title     String   @db.VarChar(120)
+  body      String   @default("") @db.VarChar(280)
+  actorName String   @default("") @db.VarChar(48)
+  linkTab   String   @default("profile") @db.VarChar(24)
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model StarredMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  messageId String
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserStarredMessages", fields: [userId], references: [id], onDelete: Cascade)
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, messageId])
+  @@index([userId, createdAt])
+}
+
+model ScheduledMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  content        String       @db.VarChar(2000)
+  sendAt         DateTime
+  sentAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation("UserScheduledMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([sentAt, sendAt])
+  @@index([senderId, conversationId])
+}
+
+model AnonQuestion {
+  id          String    @id @default(cuid())
+  recipientId String
+  question    String    @db.VarChar(300)
+  answer      String    @default("") @db.VarChar(500)
+  answeredAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  recipient   User      @relation("UserAnonQuestions", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
 }

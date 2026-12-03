@@ -15,6 +15,7 @@ import {
   Smile,
   Users,
   Volume2,
+  MonitorUp,
 } from 'lucide-react';
 import type {
   CommunityChannel,
@@ -34,6 +35,7 @@ import {
   EmojiStickerPicker,
   RankBadges,
   isStickerMessage,
+  isCustomStickerMessage,
 } from '../components/ui/RankBadge';
 import { UserProfileModal } from '../components/profile/UserProfileModal';
 
@@ -47,6 +49,8 @@ interface VcPeer {
   username: string;
   nickname: string;
   muted: boolean;
+  speaking?: boolean;
+  screenSharing?: boolean;
 }
 
 const BANNERS = [
@@ -95,6 +99,8 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
   const [activeVc, setActiveVc] = useState<CommunityChannel | null>(null);
   const [vcPeers, setVcPeers] = useState<VcPeer[]>([]);
   const [vcMuted, setVcMuted] = useState(false);
+  const [vcScreenSharing, setVcScreenSharing] = useState(false);
+  const screenStreamRef = useRef<MediaStream | null>(null);
   const vcStreamRef = useRef<MediaStream | null>(null);
 
   async function loadDirectory() {
@@ -481,6 +487,35 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                     <button type="button" onClick={toggleVcMute} className="p-1.5 rounded-lg bg-cbox-surface border border-cbox-border">
                       {vcMuted ? <MicOff className="h-3.5 w-3.5 text-cbox-danger" /> : <Mic className="h-3.5 w-3.5 text-cbox-success" />}
                     </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!activeVcId) return;
+                      if (vcScreenSharing) {
+                        screenStreamRef.current?.getTracks().forEach((t) => t.stop());
+                        screenStreamRef.current = null;
+                        setVcScreenSharing(false);
+                        getSocket()?.emit('vc:screenshare', { channelId: activeVcId, screenSharing: false });
+                      } else if (navigator.mediaDevices?.getDisplayMedia) {
+                        try {
+                          const s = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                          screenStreamRef.current = s;
+                          setVcScreenSharing(true);
+                          getSocket()?.emit('vc:screenshare', { channelId: activeVcId, screenSharing: true });
+                          s.getVideoTracks()[0].onended = () => {
+                            setVcScreenSharing(false);
+                            getSocket()?.emit('vc:screenshare', { channelId: activeVcId, screenSharing: false });
+                          };
+                        } catch {}
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                      vcScreenSharing ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'border-cbox-border bg-cbox-elevated text-cbox-text'
+                    }`}
+                  >
+                    <MonitorUp className="h-3.5 w-3.5" />
+                    {vcScreenSharing ? 'Stop Share' : 'Share Screen'}
+                  </button>
                     <button type="button" onClick={leaveVoiceChannel} className="p-1.5 rounded-lg bg-cbox-danger/20 text-cbox-danger">
                       <PhoneOff className="h-3.5 w-3.5" />
                     </button>
@@ -490,7 +525,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                   {vcPeers.map((p) => (
                     <div key={p.userId} className="flex items-center justify-between text-[11px] text-cbox-text">
                       <span className="truncate">{p.nickname}</span>
-                      <span>{p.muted ? '🔇' : '🎙️'}</span>
+                      <span>{p.screenSharing ? '🖥️ ' : ''}{p.muted ? '🔇' : p.speaking ? '🟢🎙️' : '🎙️'}</span>
                     </div>
                   ))}
                 </div>
@@ -517,6 +552,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
               ) : (
                 messages.map((m) => {
                   const sticker = isStickerMessage(m.content);
+            const customSticker = isCustomStickerMessage(m.content);
                   return (
                     <div key={m.id} className="flex items-start gap-2.5">
                       <button type="button" onClick={() => setProfileUsername(m.sender.username)} className="shrink-0">
@@ -551,7 +587,9 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                           <audio src={m.mediaUrl} controls className="mt-1.5 max-w-full" />
                         )}
 
-                        {sticker ? (
+                        {customSticker ? (
+              <img src={customSticker.url} alt={customSticker.label} loading="lazy" decoding="async" className="h-32 w-32 object-contain rounded-2xl drop-shadow-md my-1" />
+            ) : sticker ? (
                           <div className="mt-1.5 inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-gradient-to-r from-cbox-accent/20 to-cbox-violet/20 border border-cbox-accent/30">
                             <span className="text-2xl">{sticker.emoji}</span>
                             <span className="text-xs font-extrabold text-cbox-text">{sticker.label}</span>

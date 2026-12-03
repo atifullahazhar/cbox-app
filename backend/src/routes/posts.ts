@@ -1,4 +1,4 @@
-import { assertSafeText, getPlatformFeatureFlags } from '../services/moderation.js';
+import { assertSafeText, awardXp, getPlatformFeatureFlags, pushNotification } from '../services/moderation.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -163,6 +163,7 @@ postsRouter.post('/', uploadLimiter, upload.single('image'), async (req: Authent
       });
     });
 
+    awardXp(req.auth!.user.id, 15);
     res.status(201).json({ post: serializePost(created, req.auth!.user.id) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to publish post.' });

@@ -15,6 +15,8 @@ interface VcParticipant {
   username: string;
   nickname: string;
   muted: boolean;
+  speaking?: boolean;
+  screenSharing?: boolean;
 }
 const vcRooms = new Map<string, Map<string, VcParticipant>>();
 
@@ -142,8 +144,30 @@ export function attachSocketServer(httpServer: HttpServer): Server {
         room = new Map();
         vcRooms.set(channelId, room);
       }
-      room.set(userId, { userId, username, nickname, muted: false });
+      room.set(userId, { userId, username, nickname, muted: false, speaking: false, screenSharing: false });
       broadcastVcRoom(channelId);
+    });
+
+    socket.on('vc:speaking', (payload: { channelId?: string; speaking?: boolean }) => {
+      const channelId = payload?.channelId || (socket.data.vcChannelId as string | undefined);
+      if (!channelId) return;
+      const room = vcRooms.get(channelId);
+      const p = room?.get(userId);
+      if (p) {
+        p.speaking = Boolean(payload?.speaking);
+        broadcastVcRoom(channelId);
+      }
+    });
+
+    socket.on('vc:screenshare', (payload: { channelId?: string; screenSharing?: boolean }) => {
+      const channelId = payload?.channelId || (socket.data.vcChannelId as string | undefined);
+      if (!channelId) return;
+      const room = vcRooms.get(channelId);
+      const p = room?.get(userId);
+      if (p) {
+        p.screenSharing = Boolean(payload?.screenSharing);
+        broadcastVcRoom(channelId);
+      }
     });
 
     socket.on('vc:leave', (payload: { channelId?: string }) => {

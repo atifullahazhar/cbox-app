@@ -38,6 +38,9 @@ export interface SafeUser {
   bioLinks?: Array<{ label: string; url: string }>;
   interestTags?: string[];
   showProfileViews?: boolean;
+  xp?: number;
+  level?: number;
+  allowAnonQa?: boolean;
   isCloseFriend?: boolean;
   isDemo?: boolean;
   createdAt?: string;
@@ -147,6 +150,7 @@ export interface FriendListItem {
   conversationId: string | null;
   hiddenInVault?: boolean;
   disappearAfterSeconds?: number;
+  streakCount?: number;
   unreadCount: number;
   lastMessage: {
     id: string;
@@ -189,6 +193,9 @@ export interface ChatMessage {
   } | null;
   reactions?: MessageReactionGroup[];
   deliveryState: 'SENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
+  isViewOnce?: boolean;
+  viewedAt?: string | null;
+  isStarred?: boolean;
   expiresAt?: string | null;
   editedAt?: string | null;
   deletedAt?: string | null;
@@ -317,4 +324,35 @@ export interface DeveloperStatusResponse {
     description: string;
     status: string;
   }>;
+}
+
+export interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  actorName: string;
+  linkTab: NavSection;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface AnonQuestionItem {
+  id: string;
+  question: string;
+  answer: string;
+  answeredAt: string | null;
+  createdAt: string;
+}
+
+export interface ScheduledMessageItem {
+  id: string;
+  content: string;
+  sendAt: string;
+}
+
+export interface WhatsNewInfo {
+  version: string;
+  title: string;
+  highlights: string[];
 }

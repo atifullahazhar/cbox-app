@@ -17,6 +17,8 @@ import {
   getPlatformFeatureFlags,
   getReservedUsernames,
   getSafetyBlocksCount,
+  getWhatsNew,
+  setWhatsNew,
   removeCustomBlockedWord,
   removeReservedUsername,
   setPlatformAnnouncement,
@@ -32,6 +34,7 @@ developerRouter.get('/public-state', (_req: AuthenticatedRequest, res) => {
   res.json({
     announcement: getPlatformAnnouncement(),
     featureFlags: getPlatformFeatureFlags(),
+    whatsNew: getWhatsNew(),
   });
 });
 
@@ -466,4 +469,19 @@ developerRouter.patch('/bugs/:id', async (req: AuthenticatedRequest, res) => {
 developerRouter.delete('/bugs/:id', async (req: AuthenticatedRequest, res) => {
   await prisma.bugReport.deleteMany({ where: { id: req.params.id } });
   res.json({ ok: true });
+});
+
+developerRouter.post('/whats-new', (req: AuthenticatedRequest, res) => {
+  const schema = z.object({
+    version: z.string().trim().min(2).max(16).optional(),
+    title: z.string().trim().min(3).max(100),
+    highlights: z.array(z.string().trim().min(2).max(160)).min(1).max(8),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Provide a title and at least 1 highlight item.' });
+    return;
+  }
+  const updated = setWhatsNew(parsed.data);
+  res.json({ ok: true, whatsNew: updated });
 });

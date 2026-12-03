@@ -1,4 +1,4 @@
-import { assertSafeText } from '../services/moderation.js';
+import { assertSafeText, awardXp, pushNotification } from '../services/moderation.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -60,6 +60,7 @@ const updateProfileSchema = z.object({
   bioLinks: z.array(bioLinkSchema).max(5).optional(),
   interestTags: z.array(z.string().trim().min(1).max(24)).max(8).optional(),
   showProfileViews: z.boolean().optional(),
+  allowAnonQa: z.boolean().optional(),
 });
 
 export interface ProfileBadgeDTO {
@@ -222,6 +223,7 @@ profileRouter.patch('/me', async (req: AuthenticatedRequest, res) => {
     updateData.interestTags = Array.from(new Set(parsed.data.interestTags.map((t) => t.trim()).filter(Boolean))).slice(0, 8);
   }
   if (parsed.data.showProfileViews !== undefined) updateData.showProfileViews = parsed.data.showProfileViews;
+  if (parsed.data.allowAnonQa !== undefined) updateData.allowAnonQa = parsed.data.allowAnonQa;
 
   try {
     const updated = await prisma.user.update({ where: { id: req.auth!.user.id }, data: updateData });
@@ -583,6 +585,140 @@ profileRouter.delete('/me/stickers/:id', async (req: AuthenticatedRequest, res) 
     await prisma.mediaAsset.delete({ where: { id: asset.id } }).catch(() => {});
     await deleteStoredMedia(asset.storageKey);
   }
+  res.json({ ok: true });
+});
+
+
+// CB2.3 Notifications Center
+profileRouter.get('/me/notifications', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const rows = await prisma.notification.findMany({
+    where: { userId: viewerId },
+    orderBy: { createdAt: 'desc' },
+    take: 40,
+  });
+  const unreadCount = rows.filter((r) => !r.isRead).length;
+  res.json({
+    unreadCount,
+    notifications: rows.map((n) => ({
+      id: n.id,
+      type: n.type,
+      title: n.title,
+      body: n.body,
+      actorName: n.actorName,
+      linkTab: n.linkTab,
+      isRead: n.isRead,
+      createdAt: n.createdAt.toISOString(),
+    })),
+  });
+});
+
+profileRouter.post('/me/notifications/read-all', async (req: AuthenticatedRequest, res) => {
+  await prisma.notification.updateMany({
+    where: { userId: req.auth!.user.id, isRead: false },
+    data: { isRead: true },
+  });
+  res.json({ ok: true });
+});
+
+// CB2.3 XP & Level Leaderboard
+profileRouter.get('/leaderboard', async (_req: AuthenticatedRequest, res) => {
+  const topUsers = await prisma.user.findMany({
+    where: { isSuspended: false },
+    orderBy: [{ xp: 'desc' }, { createdAt: 'asc' }],
+    take: 25,
+  });
+  res.json({
+    leaderboard: topUsers.map((u, idx) => ({
+      rank: idx + 1,
+      user: toPublicUserDTO(u),
+    })),
+  });
+});
+
+// CB2.3 Anonymous Q&A (NGL Style)
+profileRouter.get('/me/qa', async (req: AuthenticatedRequest, res) => {
+  const rows = await prisma.anonQuestion.findMany({
+    where: { recipientId: req.auth!.user.id },
+    orderBy: { createdAt: 'desc' },
+    take: 40,
+  });
+  res.json({
+    questions: rows.map((q) => ({
+      id: q.id,
+      question: q.question,
+      answer: q.answer,
+      answeredAt: q.answeredAt ? q.answeredAt.toISOString() : null,
+      createdAt: q.createdAt.toISOString(),
+    })),
+  });
+});
+
+profileRouter.post('/:username/qa', async (req: AuthenticatedRequest, res) => {
+  const schema = z.object({ question: z.string().trim().min(3).max(300) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Write at least 3 characters for your question.' });
+    return;
+  }
+  try { assertSafeText(parsed.data.question); } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : 'Blocked by Safety Filter.' }); return; }
+
+  const target = await prisma.user.findUnique({ where: { usernameNormalized: req.params.username.trim().toLowerCase() } });
+  if (!target || target.allowAnonQa === false) {
+    res.status(404).json({ error: 'Anonymous Q&A is disabled or user not found.' });
+    return;
+  }
+  const created = await prisma.anonQuestion.create({
+    data: { recipientId: target.id, question: parsed.data.question },
+  });
+  if (target.id !== req.auth!.user.id) {
+    await pushNotification({
+      userId: target.id,
+      type: 'ANON_QA',
+      title: 'New Anonymous Question! ❓',
+      body: parsed.data.question.slice(0, 120),
+      linkTab: 'profile',
+    });
+  }
+  res.status(201).json({ ok: true, id: created.id });
+});
+
+profileRouter.post('/me/qa/:id/share-story', async (req: AuthenticatedRequest, res) => {
+  const schema = z.object({ answer: z.string().trim().min(1).max(500) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Write an answer first.' });
+    return;
+  }
+  try { assertSafeText(parsed.data.answer); } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : 'Blocked by Safety Filter.' }); return; }
+
+  const q = await prisma.anonQuestion.findFirst({ where: { id: req.params.id, recipientId: req.auth!.user.id } });
+  if (!q) {
+    res.status(404).json({ error: 'Question not found.' });
+    return;
+  }
+  await prisma.anonQuestion.update({
+    where: { id: q.id },
+    data: { answer: parsed.data.answer, answeredAt: new Date() },
+  });
+  const storyText = `❓ Q: ${q.question}
+
+💬 A: ${parsed.data.answer}`.slice(0, 280);
+  await prisma.story.create({
+    data: {
+      authorId: req.auth!.user.id,
+      textContent: storyText,
+      bgGradient: 'from-violet-600 to-fuchsia-900',
+      audience: PostAudience.PUBLIC,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    },
+  });
+  awardXp(req.auth!.user.id, 15);
+  res.json({ ok: true });
+});
+
+profileRouter.delete('/me/qa/:id', async (req: AuthenticatedRequest, res) => {
+  await prisma.anonQuestion.deleteMany({ where: { id: req.params.id, recipientId: req.auth!.user.id } });
   res.json({ ok: true });
 });
 

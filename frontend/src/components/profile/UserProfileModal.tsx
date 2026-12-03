@@ -83,6 +83,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ username, on
   const [menuOpen, setMenuOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [anonQText, setAnonQText] = useState('');
 
   async function loadProfile(u: string) {
     setLoading(true);
@@ -353,6 +354,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ username, on
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <h2 className="text-base font-bold text-cbox-text">{data.profile.primaryNickname}</h2>
                   <RankBadges userRole={data.profile.role} isVerified={data.profile.isVerified} />
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-cbox-violet/15 text-cbox-violet border border-cbox-violet/40">
+                    Lv. {data.profile.level ?? 1}
+                  </span>
                   {data.isCloseFriend && (
                     <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-400/40">
                       💚 Close Friend
@@ -504,6 +508,46 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ username, on
                   </button>
                 )}
               </div>
+            )}
+
+
+            {/* CB2.3 Anonymous Q&A Box (NGL Style) */}
+            {!data.isSelf && data.profile.allowAnonQa !== false && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (anonQText.trim().length < 3) return;
+                  setBusy(true);
+                  try {
+                    await apiFetch(`/api/profile/${encodeURIComponent(data.profile.username)}/qa`, {
+                      method: 'POST',
+                      body: JSON.stringify({ question: anonQText.trim() }),
+                    });
+                    setAnonQText('');
+                    onNotify?.('Anonymous question sent! ❓', 'success');
+                  } catch (err) {
+                    onNotify?.(err instanceof Error ? err.message : 'Could not send question.', 'error');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="p-3 rounded-2xl border border-pink-400/30 bg-gradient-to-r from-pink-500/10 to-violet-500/10 space-y-2"
+              >
+                <p className="text-[11px] font-bold text-pink-300">❓ Ask @{data.profile.username} anything anonymously</p>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    maxLength={300}
+                    value={anonQText}
+                    onChange={(e) => setAnonQText(e.target.value)}
+                    placeholder="Send a secret question..."
+                    className="flex-1 rounded-xl bg-cbox-surface border border-cbox-border px-3 py-1.5 text-xs text-cbox-text"
+                  />
+                  <button type="submit" disabled={busy || anonQText.trim().length < 3} className="px-3 py-1.5 rounded-xl bg-pink-500 text-white text-xs font-bold disabled:opacity-50">
+                    Send
+                  </button>
+                </div>
+              </form>
             )}
 
             {/* Instagram-Style Private Account Lock OR Posts Grid (with Pinned Badge) */}

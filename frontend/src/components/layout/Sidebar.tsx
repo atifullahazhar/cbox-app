@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, MessageCircle, Images, Compass, Terminal, Download, Bug } from 'lucide-react';
+import { User, MessageCircle, Images, Compass, Terminal, Download, Bug, Bell } from 'lucide-react';
 import type { NavSection, SafeUser } from '../../types';
 import { CboxLogo } from '../ui/CboxLogo';
 import { Avatar } from '../ui/Avatar';
@@ -12,6 +12,8 @@ interface SidebarProps {
   canInstallPwa: boolean;
   onInstallPwa: () => void;
   onOpenBugReport?: () => void;
+  unreadNotifications?: number;
+  onOpenNotifications?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -22,6 +24,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   canInstallPwa,
   onInstallPwa,
   onOpenBugReport,
+  unreadNotifications = 0,
+  onOpenNotifications,
 }) => {
   const isDeveloper = user.role === 'DEVELOPER';
 
@@ -50,8 +54,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
       aria-label="Primary navigation"
       className="hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:w-64 border-r border-cbox-border bg-cbox-surface z-30"
     >
-      <div className="px-6 py-5 border-b border-cbox-border">
-        <CboxLogo size={32} />
+      <div className="px-5 py-5 border-b border-cbox-border flex items-center justify-between gap-2">
+        <CboxLogo size={30} />
+        {onOpenNotifications && (
+          <button
+            type="button"
+            onClick={onOpenNotifications}
+            title="Notifications"
+            className="relative p-2 rounded-xl bg-cbox-elevated/70 hover:bg-cbox-elevated text-cbox-text transition"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadNotifications > 0 && (
+              <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+                {unreadNotifications > 9 ? '9+' : unreadNotifications}
+              </span>
+            )}
+          </button>
+        )}
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">

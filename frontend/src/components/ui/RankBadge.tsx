@@ -9,14 +9,16 @@ import {
   Pause,
   Play,
   Shield,
+  Bell,
   Bug,
+  Trophy,
   Image as ImageIcon,
   Plus,
   Sparkles,
   Star,
   Trash2,
 } from 'lucide-react';
-import type { GroupRank, ProfileBadgeItem, SafeUser, UserRole } from '../../types';
+import type { GroupRank, NavSection, NotificationItem, ProfileBadgeItem, SafeUser, UserRole, WhatsNewInfo } from '../../types';
 import { Modal } from './Modal';
 import { apiFetch, apiUploadWithProgress } from '../../lib/api';
 
@@ -869,6 +871,152 @@ export const ProfileShareCardModal: React.FC<{
             Download Card
           </button>
         </div>
+      </div>
+    </Modal>
+  );
+};
+
+
+// ===================== CB2.3 NOTIFICATIONS, LEADERBOARD & WHAT'S NEW MODALS =====================
+export const NotificationsModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  notifications: NotificationItem[];
+  onMarkAllRead: () => void;
+  onNavigate?: (tab: NavSection) => void;
+}> = ({ open, onClose, notifications, onMarkAllRead, onNavigate }) => {
+  return (
+    <Modal open={open} onClose={onClose} title={`Notifications (${notifications.filter((n) => !n.isRead).length} unread)`} maxWidthClass="max-w-md">
+      <div className="space-y-3">
+        {notifications.some((n) => !n.isRead) && (
+          <div className="flex justify-end">
+            <button type="button" onClick={onMarkAllRead} className="text-xs font-bold text-cbox-accent hover:underline">
+              Mark all as read
+            </button>
+          </div>
+        )}
+        {notifications.length === 0 ? (
+          <div className="py-8 text-center space-y-2">
+            <Bell className="h-7 w-7 text-cbox-muted mx-auto" />
+            <p className="text-xs text-cbox-muted">No notifications yet. Activity alerts will appear here!</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-cbox-border max-h-80 overflow-y-auto">
+            {notifications.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => {
+                  if (onNavigate && n.linkTab) onNavigate(n.linkTab);
+                  onClose();
+                }}
+                className={`w-full py-2.5 px-2 text-left rounded-xl hover:bg-cbox-elevated/50 transition flex items-start justify-between gap-2 ${
+                  !n.isRead ? 'bg-cbox-accent/5' : ''
+                }`}
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-bold text-cbox-text">{n.title}</p>
+                  {n.body && <p className="text-[11px] text-cbox-muted line-clamp-2">{n.body}</p>}
+                  <p className="text-[10px] text-cbox-muted">{new Date(n.createdAt).toLocaleString()}</p>
+                </div>
+                {!n.isRead && <span className="h-2 w-2 rounded-full bg-cbox-accent shrink-0 mt-1.5" />}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+};
+
+export const LeaderboardModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  onSelectUser?: (username: string) => void;
+}> = ({ open, onClose, onSelectUser }) => {
+  const [rows, setRows] = useState<Array<{ rank: number; user: SafeUser }>>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    apiFetch<{ leaderboard: Array<{ rank: number; user: SafeUser }> }>('/api/profile/leaderboard')
+      .then((r) => setRows(r.leaderboard || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [open]);
+
+  return (
+    <Modal open={open} onClose={onClose} title="XP & Level Leaderboard 🏆" maxWidthClass="max-w-md">
+      {loading ? (
+        <p className="text-xs text-cbox-muted py-6 text-center">Loading leaderboard...</p>
+      ) : rows.length === 0 ? (
+        <p className="text-xs text-cbox-muted py-6 text-center">No members ranked yet.</p>
+      ) : (
+        <div className="divide-y divide-cbox-border max-h-96 overflow-y-auto">
+          {rows.map((r) => (
+            <button
+              key={r.user.id}
+              type="button"
+              onClick={() => {
+                onSelectUser?.(r.user.username);
+                onClose();
+              }}
+              className="w-full py-2.5 px-2 flex items-center justify-between gap-2 hover:bg-cbox-elevated/40 rounded-xl text-left"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className={`w-6 text-center text-xs font-black ${r.rank === 1 ? 'text-amber-400' : r.rank === 2 ? 'text-slate-300' : r.rank === 3 ? 'text-orange-400' : 'text-cbox-muted'}`}>
+                  #{r.rank}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-bold text-cbox-text truncate">{r.user.primaryNickname}</span>
+                    <RankBadges userRole={r.user.role} isVerified={r.user.isVerified} />
+                  </div>
+                  <p className="text-[11px] text-cbox-muted">@{r.user.username}</p>
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cbox-violet/15 text-cbox-violet text-[10px] font-black">
+                  <Trophy className="h-2.5 w-2.5" /> Lv. {r.user.level ?? 1}
+                </span>
+                <p className="text-[10px] text-cbox-muted mt-0.5">{r.user.xp ?? 0} XP</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </Modal>
+  );
+};
+
+export const WhatsNewModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  info: WhatsNewInfo | null;
+}> = ({ open, onClose, info }) => {
+  if (!info) return null;
+  return (
+    <Modal open={open} onClose={onClose} title={`✨ What's New in ${info.version}`} maxWidthClass="max-w-md">
+      <div className="space-y-4">
+        <div className="rounded-2xl p-4 bg-gradient-to-br from-cbox-accent/20 via-cbox-violet/15 to-transparent border border-cbox-accent/30">
+          <p className="text-sm font-black text-cbox-text">{info.title}</p>
+        </div>
+        <ul className="space-y-2">
+          {info.highlights.map((h, i) => (
+            <li key={i} className="flex items-start gap-2 text-xs text-cbox-text/90">
+              <span className="text-cbox-accent font-black">•</span>
+              <span>{h}</span>
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full py-2.5 rounded-xl bg-cbox-accent text-slate-950 text-xs font-bold"
+        >
+          Awesome, Let&apos;s Go! 🚀
+        </button>
       </div>
     </Modal>
   );

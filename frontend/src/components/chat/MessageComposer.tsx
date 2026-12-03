@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, ImagePlus, Mic, Square, X } from 'lucide-react';
+import { Send, ImagePlus, Mic, Square, X, Eye, Clock } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 
 interface MessageComposerProps {
@@ -10,7 +10,8 @@ interface MessageComposerProps {
   onCancelReply?: () => void;
   onTypingChange?: (isTyping: boolean) => void;
   onSend: (text: string) => void;
-  onSendMedia?: (file: File, caption: string) => Promise<void>;
+  onSendMedia?: (file: File, caption: string, isViewOnce?: boolean) => Promise<void>;
+  onOpenSchedule?: () => void;
 }
 
 export const MessageComposer: React.FC<MessageComposerProps> = ({
@@ -22,12 +23,14 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   onTypingChange,
   onSend,
   onSendMedia,
+  onOpenSchedule,
 }) => {
   const [text, setText] = useState('');
   const [recording, setRecording] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [viewOnce, setViewOnce] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -66,7 +69,8 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
     e.target.value = '';
     setUploadingMedia(true);
     try {
-      await onSendMedia(file, text.trim());
+      await onSendMedia(file, text.trim(), viewOnce);
+      setViewOnce(false);
       setText('');
     } finally {
       setUploadingMedia(false);
@@ -196,6 +200,28 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
             >
               <ImagePlus className="h-4 w-4" />
             </button>
+            <button
+              type="button"
+              onClick={() => setViewOnce((v) => !v)}
+              title="Toggle 1x View-Once for next photo/video"
+              className={`px-2 py-1.5 rounded-xl border text-[11px] font-black flex items-center gap-0.5 transition shrink-0 ${
+                viewOnce
+                  ? 'bg-amber-400 text-slate-950 border-amber-400'
+                  : 'border-cbox-border bg-cbox-elevated/60 text-cbox-muted hover:text-cbox-text'
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />1x
+            </button>
+            {onOpenSchedule && (
+              <button
+                type="button"
+                onClick={onOpenSchedule}
+                title="Schedule message"
+                className="p-2 rounded-xl border border-cbox-border bg-cbox-elevated/60 text-cbox-muted hover:text-cbox-accent transition shrink-0"
+              >
+                <Clock className="h-4 w-4" />
+              </button>
+            )}
           )}
 
           <textarea

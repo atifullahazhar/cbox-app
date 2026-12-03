@@ -1,4 +1,4 @@
-import { isStickerMessage } from '../ui/RankBadge';
+import { isStickerMessage, isCustomStickerMessage } from '../ui/RankBadge';
 import React, { useRef, useState } from 'react';
 import {
   RotateCcw,
@@ -10,6 +10,9 @@ import {
   Pencil,
   Trash2,
   Ban,
+  Eye,
+  Forward,
+  Star,
 } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 
@@ -25,6 +28,9 @@ interface ChatBubbleProps {
   onReact?: (emoji: string) => void;
   onEdit?: (newContent: string) => Promise<void>;
   onDelete?: () => Promise<void>;
+  onStar?: () => void;
+  onForward?: () => void;
+  onOpenViewOnce?: () => void;
 }
 
 export const ChatBubble: React.FC<ChatBubbleProps> = ({
@@ -37,6 +43,9 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
   onReact,
   onEdit,
   onDelete,
+  onStar,
+  onForward,
+  onOpenViewOnce,
 }) => {
   const [showActions, setShowActions] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
@@ -88,8 +97,8 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
             isDeleted
               ? 'bg-cbox-elevated/60 text-cbox-muted italic border border-cbox-border'
               : isOwn
-                ? 'bg-cbox-accent text-slate-950 rounded-br-md font-medium shadow-sm'
-                : 'bg-cbox-elevated text-cbox-text border border-cbox-border rounded-bl-md'
+                ? 'bg-gradient-to-br from-cbox-accent to-cbox-accent-hover text-slate-950 rounded-br-sm font-medium shadow-md'
+                : 'bg-cbox-surface/95 text-cbox-text border border-cbox-border rounded-bl-sm shadow-sm backdrop-blur-sm'
           } ${message.deliveryState === 'FAILED' ? 'opacity-80 ring-1 ring-cbox-danger' : ''}`}
         >
           {/* Quoted Reply Preview */}
@@ -183,7 +192,22 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                 </div>
               )}
 
-              {message.content && <p className="whitespace-pre-wrap">{message.content}</p>}
+              {message.content && (() => {
+                const cst = isCustomStickerMessage(message.content);
+                if (cst) {
+                  return <img src={cst.url} alt={cst.label} loading="lazy" decoding="async" className="h-32 w-32 object-contain rounded-2xl drop-shadow-md my-0.5" />;
+                }
+                const st = isStickerMessage(message.content);
+                if (st) {
+                  return (
+                    <div className="flex items-center gap-2 py-1">
+                      <span className="text-3xl">{st.emoji}</span>
+                      <span className="text-sm font-black">{st.label}</span>
+                    </div>
+                  );
+                }
+                return <p className="whitespace-pre-wrap">{message.content}</p>;
+              })()}
             </>
           )}
         </div>
@@ -214,6 +238,26 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
               >
                 <Reply className="h-3.5 w-3.5" />
               </button>
+              {onStar && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onStar(); }}
+                  title={message.isStarred ? 'Unstar message' : 'Star message'}
+                  className={`p-1 rounded-md hover:bg-cbox-elevated ${message.isStarred ? 'text-amber-400' : 'text-cbox-muted hover:text-amber-400'}`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${message.isStarred ? 'fill-amber-400' : ''}`} />
+                </button>
+              )}
+              {onForward && !message.isViewOnce && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onForward(); }}
+                  title="Forward message"
+                  className="p-1 rounded-md text-cbox-muted hover:text-cbox-accent hover:bg-cbox-elevated"
+                >
+                  <Forward className="h-3.5 w-3.5" />
+                </button>
+              )}
             )}
             {isOwn && onEdit && !message.mediaKind && (
               <button

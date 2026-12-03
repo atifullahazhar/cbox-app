@@ -157,6 +157,9 @@ export interface SafeUserDTO {
   bioLinks?: Array<{ label: string; url: string }>;
   interestTags?: string[];
   showProfileViews?: boolean;
+  xp?: number;
+  level?: number;
+  allowAnonQa?: boolean;
   isDemo?: boolean;
   createdAt?: string;
 }
@@ -185,6 +188,8 @@ export function toPublicUserDTO(user: {
   bioLinks?: unknown;
   interestTags?: string[];
   showProfileViews?: boolean;
+  xp?: number;
+  allowAnonQa?: boolean;
   isDemo?: boolean;
 }): SafeUserDTO {
   const rawLinks = Array.isArray(user.bioLinks) ? user.bioLinks : [];
@@ -217,6 +222,9 @@ export function toPublicUserDTO(user: {
     bioLinks,
     interestTags: Array.isArray(user.interestTags) ? user.interestTags : [],
     showProfileViews: user.showProfileViews !== false,
+    xp: user.xp ?? 0,
+    level: Math.min(50, Math.floor(Math.sqrt((user.xp ?? 0) / 25)) + 1),
+    allowAnonQa: user.allowAnonQa !== false,
     isDemo: user.isDemo,
   };
 }
@@ -253,6 +261,8 @@ export function toSelfUserDTO(user: {
   bioLinks?: unknown;
   interestTags?: string[];
   showProfileViews?: boolean;
+  xp?: number;
+  allowAnonQa?: boolean;
   isDemo: boolean;
   createdAt: Date;
 }): SafeUserDTO {

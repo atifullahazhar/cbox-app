@@ -1,5 +1,5 @@
 import React from 'react';
-import { WifiOff, Download, Bug } from 'lucide-react';
+import { WifiOff, Download, Bug, Bell } from 'lucide-react';
 import type { NavSection, SafeUser } from '../../types';
 import { Sidebar } from './Sidebar';
 import { BottomNav } from './BottomNav';
@@ -14,6 +14,8 @@ interface AppShellProps {
   isInstalledPwa: boolean;
   onOpenInstallModal: () => void;
   onOpenBugReport?: () => void;
+  unreadNotifications?: number;
+  onOpenNotifications?: () => void;
   children: React.ReactNode;
 }
 
@@ -26,6 +28,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   isInstalledPwa,
   onOpenInstallModal,
   onOpenBugReport,
+  unreadNotifications = 0,
+  onOpenNotifications,
   children,
 }) => {
   return (
@@ -38,6 +42,8 @@ export const AppShell: React.FC<AppShellProps> = ({
         canInstallPwa={!isInstalledPwa}
         onInstallPwa={onOpenInstallModal}
         onOpenBugReport={onOpenBugReport}
+        unreadNotifications={unreadNotifications}
+        onOpenNotifications={onOpenNotifications}
       />
 
       <div className="md:pl-64 flex-1 flex flex-col min-w-0">
@@ -45,6 +51,21 @@ export const AppShell: React.FC<AppShellProps> = ({
         <header className="md:hidden sticky top-0 z-20 flex items-center justify-between gap-3 px-4 py-2.5 pt-safe bg-cbox-surface/95 backdrop-blur-md border-b border-cbox-border">
           <CboxLogo size={26} />
           <div className="flex items-center gap-2">
+            {onOpenNotifications && (
+              <button
+                type="button"
+                onClick={onOpenNotifications}
+                title="Notifications"
+                className="relative p-1.5 rounded-xl bg-cbox-elevated/80 border border-cbox-border text-cbox-text"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadNotifications > 0 && (
+                  <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+                    {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                  </span>
+                )}
+              </button>
+            )}
             {user.role !== 'DEVELOPER' && onOpenBugReport && (
               <button
                 type="button"

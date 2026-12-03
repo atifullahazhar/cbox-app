@@ -31,6 +31,7 @@ import {
   RankBadges,
   getWallpaperClass,
   isStickerMessage,
+  isCustomStickerMessage,
 } from '../ui/RankBadge';
 import { UserProfileModal } from '../profile/UserProfileModal';
 
@@ -400,6 +401,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
 
           {messages.map((m) => {
             const sticker = isStickerMessage(m.content);
+            const customSticker = isCustomStickerMessage(m.content);
             return (
               <div key={m.id} className="flex items-start gap-2.5">
                 <button type="button" onClick={() => setProfileUsername(m.sender.username)} className="shrink-0">
@@ -426,7 +428,9 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
                     <audio src={m.mediaUrl} controls className="mt-1.5 max-w-full" />
                   )}
 
-                  {sticker ? (
+                  {customSticker ? (
+              <img src={customSticker.url} alt={customSticker.label} loading="lazy" decoding="async" className="h-32 w-32 object-contain rounded-2xl drop-shadow-md my-1" />
+            ) : sticker ? (
                     <div className="mt-1.5 inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-gradient-to-r from-cbox-accent/20 to-cbox-violet/20 border border-cbox-accent/30">
                       <span className="text-2xl">{sticker.emoji}</span>
                       <span className="text-xs font-extrabold text-cbox-text">{sticker.label}</span>

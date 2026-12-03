@@ -6,6 +6,8 @@ import {
   QrCode,
   Settings,
   Sparkles,
+  Trophy,
+  HelpCircle,
 } from 'lucide-react';
 import type { ProfileBadgeItem, ProfileStats, SafeUser } from '../../types';
 import { Avatar } from '../ui/Avatar';
@@ -26,6 +28,8 @@ interface ProfileHeaderProps {
   onOpenVisitors?: () => void;
   onOpenCustomize?: () => void;
   onOpenShareCard?: () => void;
+  onOpenLeaderboard?: () => void;
+  onOpenAnonQa?: () => void;
   onPickAvatar: () => void;
   onPickBanner: () => void;
 }
@@ -39,6 +43,8 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onOpenVisitors,
   onOpenCustomize,
   onOpenShareCard,
+  onOpenLeaderboard,
+  onOpenAnonQa,
   onPickAvatar,
   onPickBanner,
 }) => {
@@ -165,6 +171,24 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-cbox-text">{user.primaryNickname}</h1>
               <RankBadges userRole={user.role} isVerified={user.isVerified} />
+              <button
+                type="button"
+                onClick={onOpenLeaderboard}
+                title={`${user.xp ?? 0} XP · View Leaderboard`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cbox-violet/15 border border-cbox-violet/40 text-cbox-violet text-[11px] font-black hover:bg-cbox-violet/25 transition"
+              >
+                <Trophy className="h-3 w-3" /> Lv. {user.level ?? 1}
+              </button>
+              {onOpenAnonQa && (
+                <button
+                  type="button"
+                  onClick={onOpenAnonQa}
+                  title="Anonymous Q&A Inbox"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pink-500/15 border border-pink-400/40 text-pink-400 text-[11px] font-bold hover:bg-pink-500/25 transition"
+                >
+                  <HelpCircle className="h-3 w-3" /> Q&A Inbox
+                </button>
+              )}
             </div>
             <p className="text-sm text-cbox-muted">@{user.username}</p>
           </div>

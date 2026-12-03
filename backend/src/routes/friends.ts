@@ -63,6 +63,7 @@ friendsRouter.get('/general', async (req: AuthenticatedRequest, res) => {
       conversationId: conv?.id ?? null,
       hiddenInVault,
       disappearAfterSeconds: conv?.disappearAfterSeconds ?? 0,
+      streakCount: conv?.streakCount ?? 0,
       unreadCount,
       lastMessage: lastMsg
         ? {

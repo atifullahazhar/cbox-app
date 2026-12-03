@@ -121,6 +121,9 @@ export const DeveloperSpaceScreen: React.FC = () => {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const [announcementInput, setAnnouncementInput] = useState('');
+  const [wnVersion, setWnVersion] = useState('CB2.3');
+  const [wnTitle, setWnTitle] = useState('Chatterbox CB2.3 — Next-Gen Chat & Social Pack');
+  const [wnHighlights, setWnHighlights] = useState('Redesigned Glassmorphic Chat UI\nNotifications Center, Streaks & XP Leaderboard\nView-Once Media, Starred, Forward & Scheduled Messages');
   const [newBlockedWord, setNewBlockedWord] = useState('');
   const [newReservedHandle, setNewReservedHandle] = useState('');
   const [userSearch, setUserSearch] = useState('');
@@ -343,7 +346,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
               <Terminal className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-cbox-text">Chatterbox CB2.2 · Developer Control</h1>
+              <h1 className="text-xl font-bold text-cbox-text">Chatterbox CB2.3 · Developer Control</h1>
               <p className="text-xs text-cbox-muted">
                 Admin command center for @{data.account.username} · Private 1:1 DMs remain strictly isolated
               </p>
@@ -430,7 +433,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
       )}
 
       {/* ===================== TAB 2: SAFETY & MODERATION ===================== */}
-            {/* ===================== BUG REPORTS TRACKER (CB2.2) ===================== */}
+            {/* ===================== BUG REPORTS TRACKER (CB2.3) ===================== */}
       {tab === 'bugs' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -631,6 +634,29 @@ export const DeveloperSpaceScreen: React.FC = () => {
       {/* ===================== TAB 3: PLATFORM CONTROLS ===================== */}
       {tab === 'platform' && (
         <div className="space-y-5">
+          <div className="rounded-2xl border border-cbox-border bg-cbox-surface p-4 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-cbox-accent">✨ What&apos;s New Popup Editor</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input value={wnVersion} onChange={(e) => setWnVersion(e.target.value)} placeholder="Version (CB2.3)" className="rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
+              <input value={wnTitle} onChange={(e) => setWnTitle(e.target.value)} placeholder="Release headline" className="sm:col-span-2 rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
+            </div>
+            <textarea rows={3} value={wnHighlights} onChange={(e) => setWnHighlights(e.target.value)} placeholder="One highlight per line..." className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
+            <button
+              type="button"
+              onClick={async () => {
+                const lines = wnHighlights.split('\n').map((s) => s.trim()).filter(Boolean);
+                await apiFetch('/api/developer/whats-new', {
+                  method: 'POST',
+                  body: JSON.stringify({ version: wnVersion.trim(), title: wnTitle.trim(), highlights: lines }),
+                });
+                flash("What's New popup updated for all users!");
+              }}
+              className="px-4 py-2 rounded-xl bg-cbox-accent text-slate-950 text-xs font-bold"
+            >
+              Publish What&apos;s New Popup
+            </button>
+          </div>
+
           <div className="grid lg:grid-cols-2 gap-4">
             <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
               <h2 className="text-sm font-semibold text-cbox-text flex items-center gap-2">
