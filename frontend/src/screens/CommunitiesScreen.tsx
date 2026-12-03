@@ -486,7 +486,37 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
             </div>
 
             {/* Active VC Control Strip */}
-            {activeVc && (
+            {watchPartyOpen && (
+          <div className="p-3 rounded-2xl border border-cbox-accent/40 bg-cbox-surface space-y-2 mb-3">
+            <div className="flex items-center gap-2">
+              <input
+                type="url"
+                value={watchPartyInput}
+                onChange={(e) => setWatchPartyInput(e.target.value)}
+                placeholder="Paste YouTube video link for Watch Party..."
+                className="flex-1 rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-1.5 text-xs text-cbox-text"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const m = watchPartyInput.match(/(?:v=|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{11})/);
+                  if (m) {
+                    const url = `https://www.youtube.com/embed/${m[1]}?autoplay=1`;
+                    setWatchPartyEmbed(url);
+                    if (activeVc) getSocket()?.emit('watchparty:sync', { roomId: activeVc.id, videoUrl: url, action: 'play' });
+                  }
+                }}
+                className="px-3 py-1.5 rounded-xl bg-cbox-accent text-white text-xs font-bold"
+              >
+                Play
+              </button>
+            </div>
+            {watchPartyEmbed && (
+              <iframe src={watchPartyEmbed} title="Watch Party" allow="autoplay; encrypted-media" allowFullScreen className="w-full h-56 rounded-xl border border-cbox-border" />
+            )}
+          </div>
+        )}
+        {activeVc && (
               <div className="p-2.5 rounded-xl bg-cbox-success/10 border border-cbox-success/30 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-cbox-success truncate">🔊 {activeVc.name}</span>
@@ -497,21 +527,21 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                   <button
                     type="button"
                     onClick={async () => {
-                      if (!activeVcId) return;
+                      if (!activeVc) return;
                       if (vcScreenSharing) {
                         screenStreamRef.current?.getTracks().forEach((t) => t.stop());
                         screenStreamRef.current = null;
                         setVcScreenSharing(false);
-                        getSocket()?.emit('vc:screenshare', { channelId: activeVcId, screenSharing: false });
+                        getSocket()?.emit('vc:screenshare', { channelId: activeVc.id, screenSharing: false });
                       } else if (navigator.mediaDevices?.getDisplayMedia) {
                         try {
                           const s = await navigator.mediaDevices.getDisplayMedia({ video: true });
                           screenStreamRef.current = s;
                           setVcScreenSharing(true);
-                          getSocket()?.emit('vc:screenshare', { channelId: activeVcId, screenSharing: true });
+                          getSocket()?.emit('vc:screenshare', { channelId: activeVc.id, screenSharing: true });
                           s.getVideoTracks()[0].onended = () => {
                             setVcScreenSharing(false);
-                            getSocket()?.emit('vc:screenshare', { channelId: activeVcId, screenSharing: false });
+                            getSocket()?.emit('vc:screenshare', { channelId: activeVc.id, screenSharing: false });
                           };
                         } catch {}
                       }
@@ -526,10 +556,10 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                   <button
                     type="button"
                     onClick={() => {
-                      if (!activeVcId) return;
+                      if (!activeVc) return;
                       const next = !vcHandRaised;
                       setVcHandRaised(next);
-                      getSocket()?.emit('vc:raise-hand', { channelId: activeVcId, handRaised: next });
+                      getSocket()?.emit('vc:raise-hand', { channelId: activeVc.id, handRaised: next });
                     }}
                     className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                       vcHandRaised ? 'bg-amber-400 text-slate-950 border-amber-400' : 'border-cbox-border bg-cbox-elevated text-cbox-text'
