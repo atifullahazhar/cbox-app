@@ -1,4 +1,4 @@
-import { assertSafeText } from '../services/moderation.js';
+import { assertSafeText, awardXp, pushNotification } from '../services/moderation.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -10,14 +10,163 @@ import { uploadLimiter } from '../middleware/rateLimits.js';
 import { canonicalPair, toPublicUserDTO } from '../utils/security.js';
 import { areFriends, getBlockState } from '../services/permissions.js';
 import { emitToUser, isUserOnline } from '../realtime/socket.js';
-import { processAndStoreAudio, processAndStoreImage } from '../services/storage.js';
+import { processAndStoreAudio, processAndStoreImage, processAndStoreVideo } from '../services/storage.js';
 
 export const chatRouter = Router();
 chatRouter.use(requireAuth);
 
+// ===================== 2-STEP CHAT REQUESTS (24h COOLDOWN ON DENY) =====================
+chatRouter.get('/requests', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const [incoming, outgoing] = await Promise.all([
+    prisma.chatRequest.findMany({
+      where: { receiverId: viewerId, status: 'PENDING' },
+      include: { sender: true },
+      orderBy: { createdAt: 'desc' },
+    }),
+    prisma.chatRequest.findMany({
+      where: { senderId: viewerId, status: { in: ['PENDING', 'DENIED'] } },
+      include: { receiver: true },
+      orderBy: { updatedAt: 'desc' },
+    }),
+  ]);
+
+  res.json({
+    incoming: incoming.map((r) => ({
+      id: r.id,
+      status: r.status,
+      createdAt: r.createdAt.toISOString(),
+      user: toPublicUserDTO(r.sender),
+    })),
+    outgoing: outgoing.map((r) => ({
+      id: r.id,
+      status: r.status,
+      deniedAt: r.deniedAt ? r.deniedAt.toISOString() : null,
+      cooldownEndsAt: r.deniedAt ? new Date(r.deniedAt.getTime() + 24 * 60 * 60 * 1000).toISOString() : null,
+      createdAt: r.createdAt.toISOString(),
+      user: toPublicUserDTO(r.receiver),
+    })),
+  });
+});
+
+chatRouter.post('/requests', async (req: AuthenticatedRequest, res) => {
+  const schema = z.object({ targetUserId: z.string().min(1) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Target user is required.' });
+    return;
+  }
+  const viewerId = req.auth!.user.id;
+  const targetId = parsed.data.targetUserId;
+  if (viewerId === targetId) {
+    res.status(400).json({ error: 'Cannot send a chat request to yourself.' });
+    return;
+  }
+  const block = await getBlockState(viewerId, targetId);
+  if (block.anyBlock) {
+    res.status(403).json({ error: 'Unable to send chat request to this user.' });
+    return;
+  }
+
+  const [uA, uB] = canonicalPair(viewerId, targetId);
+  const existingConv = await prisma.conversation.findUnique({ where: { userAId_userBId: { userAId: uA, userBId: uB } } });
+  if (existingConv) {
+    res.json({ ok: true, alreadyAccepted: true, conversationId: existingConv.id });
+    return;
+  }
+
+  const existing = await prisma.chatRequest.findUnique({
+    where: { senderId_receiverId: { senderId: viewerId, receiverId: targetId } },
+  });
+
+  if (existing) {
+    if (existing.status === 'PENDING') {
+      res.status(409).json({ error: 'Chat request already sent and pending.' });
+      return;
+    }
+    if (existing.status === 'DENIED' && existing.deniedAt) {
+      const unlockAt = new Date(existing.deniedAt.getTime() + 24 * 60 * 60 * 1000);
+      if (unlockAt > new Date()) {
+        const hrs = Math.ceil((unlockAt.getTime() - Date.now()) / (60 * 60 * 1000));
+        res.status(429).json({
+          error: `Your previous chat request was declined. You can send another request in ~${hrs} hour(s).`,
+          cooldownEndsAt: unlockAt.toISOString(),
+        });
+        return;
+      }
+    }
+    const updated = await prisma.chatRequest.update({
+      where: { id: existing.id },
+      data: { status: 'PENDING', deniedAt: null },
+      include: { sender: true },
+    });
+    emitToUser(targetId, 'chat:request:new', { id: updated.id, user: toPublicUserDTO(updated.sender) });
+    res.status(201).json({ ok: true, requestId: updated.id });
+    return;
+  }
+
+  const created = await prisma.chatRequest.create({
+    data: { senderId: viewerId, receiverId: targetId, status: 'PENDING' },
+    include: { sender: true },
+  });
+  emitToUser(targetId, 'chat:request:new', { id: created.id, user: toPublicUserDTO(created.sender) });
+  res.status(201).json({ ok: true, requestId: created.id });
+});
+
+chatRouter.post('/requests/:id/accept', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const cr = await prisma.chatRequest.findUnique({ where: { id: req.params.id } });
+  if (!cr || cr.receiverId !== viewerId || cr.status !== 'PENDING') {
+    res.status(404).json({ error: 'Pending chat request not found.' });
+    return;
+  }
+  const [userAId, userBId] = canonicalPair(cr.senderId, cr.receiverId);
+  const [, conv] = await prisma.$transaction([
+    prisma.chatRequest.update({ where: { id: cr.id }, data: { status: 'ACCEPTED', deniedAt: null } }),
+    prisma.conversation.upsert({
+      where: { userAId_userBId: { userAId, userBId } },
+      update: {},
+      create: { userAId, userBId },
+    }),
+  ]);
+  emitToUser(cr.senderId, 'chat:request:accepted', { conversationId: conv.id, userId: viewerId });
+  res.json({ ok: true, conversationId: conv.id });
+});
+
+chatRouter.post('/requests/:id/deny', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const cr = await prisma.chatRequest.findUnique({ where: { id: req.params.id } });
+  if (!cr || cr.receiverId !== viewerId || cr.status !== 'PENDING') {
+    res.status(404).json({ error: 'Pending chat request not found.' });
+    return;
+  }
+  await prisma.chatRequest.update({
+    where: { id: cr.id },
+    data: { status: 'DENIED', deniedAt: new Date() },
+  });
+  res.json({ ok: true, message: 'Chat request declined. They cannot request again for 24 hours.' });
+});
+
+chatRouter.patch('/conversations/:id/wallpaper', async (req: AuthenticatedRequest, res) => {
+  const schema = z.object({ wallpaper: z.string().min(1).max(64) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid wallpaper.' });
+    return;
+  }
+  const conv = await prisma.conversation.findUnique({ where: { id: req.params.id } });
+  if (!conv || (conv.userAId !== req.auth!.user.id && conv.userBId !== req.auth!.user.id)) {
+    res.status(403).json({ error: 'Access denied.' });
+    return;
+  }
+  await prisma.conversation.update({ where: { id: conv.id }, data: { wallpaper: parsed.data.wallpaper } });
+  res.json({ ok: true, wallpaper: parsed.data.wallpaper });
+});
+
+
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: env.maxUploadBytes, files: 1 },
+  limits: { fileSize: Math.max(env.maxUploadBytes, 10 * 1024 * 1024), files: 1 },
 });
 
 const ALLOWED_REACTION_EMOJIS = new Set(['❤️', '😂', '🔥', '👍', '😮', '😢']);
@@ -58,7 +207,7 @@ function serializeMessage(m: any) {
     senderId: m.senderId,
     clientTempId: m.clientTempId ?? null,
     content: isDeleted ? '' : m.content,
-    mediaUrl: !isDeleted && m.mediaId ? `/api/media/${m.mediaId}` : null,
+    mediaUrl: !isDeleted && m.mediaId && !(m.isViewOnce && m.viewedAt) ? `/api/media/${m.mediaId}` : null,
     mediaKind: !isDeleted ? m.mediaKind ?? null : null,
     replyTo: m.replyTo
       ? {
@@ -75,6 +224,8 @@ function serializeMessage(m: any) {
       : null,
     reactions: Array.from(grouped.entries()).map(([emoji, userIds]) => ({ emoji, userIds })),
     deliveryState: m.deliveryState,
+    isViewOnce: Boolean(m.isViewOnce),
+    viewedAt: m.viewedAt ? m.viewedAt.toISOString() : null,
     expiresAt: m.expiresAt ? m.expiresAt.toISOString() : null,
     editedAt: m.editedAt ? m.editedAt.toISOString() : null,
     deletedAt: m.deletedAt ? m.deletedAt.toISOString() : null,
@@ -97,11 +248,6 @@ chatRouter.post('/conversations/with/:friendId', async (req: AuthenticatedReques
     return;
   }
 
-  if (!(await areFriends(viewerId, friendId))) {
-    res.status(403).json({ error: 'You can only message accepted friends.' });
-    return;
-  }
-
   const friend = await prisma.user.findUnique({ where: { id: friendId } });
   if (!friend) {
     res.status(404).json({ error: 'User not found.' });
@@ -109,11 +255,23 @@ chatRouter.post('/conversations/with/:friendId', async (req: AuthenticatedReques
   }
 
   const [userAId, userBId] = canonicalPair(viewerId, friendId);
-  const conversation = await prisma.conversation.upsert({
-    where: { userAId_userBId: { userAId, userBId } },
-    update: {},
-    create: { userAId, userBId },
-  });
+  const existingConv = await prisma.conversation.findUnique({ where: { userAId_userBId: { userAId, userBId } } });
+  if (!existingConv) {
+    const acceptedReq = await prisma.chatRequest.findFirst({
+      where: {
+        status: 'ACCEPTED',
+        OR: [
+          { senderId: viewerId, receiverId: friendId },
+          { senderId: friendId, receiverId: viewerId },
+        ],
+      },
+    });
+    if (!acceptedReq) {
+      res.status(403).json({ error: 'Send a Chat Request first and wait for them to accept before chatting.' });
+      return;
+    }
+  }
+  const conversation = existingConv || await prisma.conversation.create({ data: { userAId, userBId } });
 
   res.json({
     conversation: {
@@ -121,6 +279,8 @@ chatRouter.post('/conversations/with/:friendId', async (req: AuthenticatedReques
       friend: toPublicUserDTO(friend),
       online: friend.hideOnlineStatus ? false : isUserOnline(friend.id),
       disappearAfterSeconds: conversation.disappearAfterSeconds,
+      wallpaper: conversation.wallpaper || 'default',
+      streakCount: conversation.streakCount ?? 0,
       hiddenInVault: conversation.userAId === viewerId ? conversation.hiddenByA : conversation.hiddenByB,
       lastMessageAt: conversation.lastMessageAt?.toISOString() ?? null,
     },
@@ -164,9 +324,18 @@ chatRouter.get('/conversations/:id/messages', async (req: AuthenticatedRequest, 
       friend: toPublicUserDTO(other),
       online: other.hideOnlineStatus ? false : isUserOnline(other.id),
       disappearAfterSeconds: conversation.disappearAfterSeconds,
+      wallpaper: conversation.wallpaper || 'default',
+      streakCount: conversation.streakCount ?? 0,
       hiddenInVault: conversation.userAId === viewerId ? conversation.hiddenByA : conversation.hiddenByB,
     },
-    messages: messages.map(serializeMessage),
+    messages: await (async () => {
+      const starredRows = await prisma.starredMessage.findMany({
+        where: { userId: viewerId, messageId: { in: messages.map((m) => m.id) } },
+        select: { messageId: true },
+      });
+      const starSet = new Set(starredRows.map((s) => s.messageId));
+      return messages.map((m) => ({ ...serializeMessage(m), isStarred: starSet.has(m.id) }));
+    })(),
   });
 });
 
@@ -360,6 +529,7 @@ chatRouter.post(
     }
 
     const isAudio = req.file.mimetype.startsWith('audio/');
+    const isVideo = req.file.mimetype.startsWith('video/');
     const caption = typeof req.body.caption === 'string' ? req.body.caption.trim().slice(0, 500) : '';
     try { assertSafeText(caption); } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : 'Blocked by Safety Filter.' }); return; }
     const replyToId = typeof req.body.replyToId === 'string' && req.body.replyToId ? req.body.replyToId : null;
@@ -369,7 +539,14 @@ chatRouter.post(
         : null;
 
     try {
-      const stored = isAudio
+      const stored = isVideo
+        ? await processAndStoreVideo({
+            buffer: req.file.buffer,
+            declaredMimeType: req.file.mimetype,
+            originalFilename: req.file.originalname,
+            ownerId: viewerId,
+          })
+        : isAudio
         ? await processAndStoreAudio({
             buffer: req.file.buffer,
             declaredMimeType: req.file.mimetype,
@@ -390,10 +567,11 @@ chatRouter.post(
         const asset = await tx.mediaAsset.create({
           data: {
             ownerId: viewerId,
-            purpose: isAudio ? MediaPurpose.CHAT_AUDIO : MediaPurpose.CHAT_IMAGE,
+            purpose: isVideo ? MediaPurpose.CHAT_VIDEO : isAudio ? MediaPurpose.CHAT_AUDIO : MediaPurpose.CHAT_IMAGE,
             storageKey: stored.storageKey,
             mimeType: stored.mimeType,
             byteSize: stored.byteSize,
+            fileData: stored.fileData,
             width: 'width' in stored ? Number(stored.width) : null,
             height: 'height' in stored ? Number(stored.height) : null,
           },
@@ -405,7 +583,7 @@ chatRouter.post(
             senderId: viewerId,
             content: caption,
             mediaId: asset.id,
-            mediaKind: isAudio ? 'AUDIO' : 'IMAGE',
+            mediaKind: isVideo ? 'VIDEO' : isAudio ? 'AUDIO' : 'IMAGE',
             replyToId,
             deliveryState,
             expiresAt,
@@ -562,3 +740,216 @@ chatRouter.post('/messages/:id/reactions', async (req: AuthenticatedRequest, res
   emitToUser(viewerId, 'message:updated', dto);
   res.json({ message: dto });
 });
+
+
+async function bumpStreakAndXp(conversationId: string, senderId: string) {
+  awardXp(senderId, 5);
+  try {
+    const conv = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { streakCount: true, lastStreakDate: true },
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    let nextStreak = conv?.streakCount || 0;
+    if (conv?.lastStreakDate !== today) {
+      nextStreak = conv?.lastStreakDate === yesterday ? nextStreak + 1 : 1;
+    }
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: { lastMessageAt: new Date(), streakCount: nextStreak, lastStreakDate: today },
+    });
+  } catch {
+    await prisma.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: new Date() } }).catch(() => {});
+  }
+}
+
+// CB2.3 View-Once Media Open (marks viewedAt permanently)
+chatRouter.post('/messages/:messageId/view-once', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const msg = await prisma.message.findUnique({
+    where: { id: req.params.messageId },
+    include: { conversation: true },
+  });
+  if (!msg || !msg.isViewOnce || (msg.conversation.userAId !== viewerId && msg.conversation.userBId !== viewerId)) {
+    res.status(404).json({ error: 'View-once message not found.' });
+    return;
+  }
+  if (msg.viewedAt) {
+    res.status(410).json({ error: 'This view-once media has already been opened and expired.' });
+    return;
+  }
+  const mediaUrl = msg.mediaId ? `/api/media/${msg.mediaId}` : null;
+  if (msg.senderId !== viewerId) {
+    const updated = await prisma.message.update({
+      where: { id: msg.id },
+      data: { viewedAt: new Date() },
+    });
+    emitToUser(msg.senderId, 'chat:message:viewed', { conversationId: msg.conversationId, messageId: msg.id, viewedAt: updated.viewedAt?.toISOString() });
+    emitToUser(viewerId, 'chat:message:viewed', { conversationId: msg.conversationId, messageId: msg.id, viewedAt: updated.viewedAt?.toISOString() });
+  }
+  res.json({ ok: true, mediaUrl, mediaKind: msg.mediaKind });
+});
+
+// CB2.3 Starred Messages
+chatRouter.get('/starred', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const rows = await prisma.starredMessage.findMany({
+    where: { userId: viewerId },
+    include: { message: { include: messageInclude } },
+    orderBy: { createdAt: 'desc' },
+    take: 60,
+  });
+  res.json({
+    messages: rows
+      .filter((r) => r.message && !r.message.deletedAt)
+      .map((r) => ({ ...serializeMessage(r.message), isStarred: true })),
+  });
+});
+
+chatRouter.post('/messages/:messageId/star', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const msg = await prisma.message.findUnique({
+    where: { id: req.params.messageId },
+    include: { conversation: true },
+  });
+  if (!msg || (msg.conversation.userAId !== viewerId && msg.conversation.userBId !== viewerId)) {
+    res.status(404).json({ error: 'Message not found.' });
+    return;
+  }
+  const existing = await prisma.starredMessage.findUnique({
+    where: { userId_messageId: { userId: viewerId, messageId: msg.id } },
+  });
+  if (existing) {
+    await prisma.starredMessage.delete({ where: { id: existing.id } });
+    res.json({ ok: true, isStarred: false });
+  } else {
+    await prisma.starredMessage.create({ data: { userId: viewerId, messageId: msg.id } });
+    res.json({ ok: true, isStarred: true });
+  }
+});
+
+// CB2.3 Forward Message to another Conversation
+chatRouter.post('/messages/:messageId/forward', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const schema = z.object({ targetConversationId: z.string().min(1) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Select a conversation to forward to.' });
+    return;
+  }
+  const src = await prisma.message.findUnique({
+    where: { id: req.params.messageId },
+    include: { conversation: true },
+  });
+  if (!src || src.deletedAt || src.isViewOnce || (src.conversation.userAId !== viewerId && src.conversation.userBId !== viewerId)) {
+    res.status(404).json({ error: 'Message cannot be forwarded.' });
+    return;
+  }
+  const target = await prisma.conversation.findUnique({ where: { id: parsed.data.targetConversationId } });
+  if (!target || (target.userAId !== viewerId && target.userBId !== viewerId)) {
+    res.status(403).json({ error: 'Target conversation unavailable.' });
+    return;
+  }
+  const recipientId = target.userAId === viewerId ? target.userBId : target.userAId;
+  const created = await prisma.message.create({
+    data: {
+      conversationId: target.id,
+      senderId: viewerId,
+      content: src.content ? `↪️ ${src.content}`.slice(0, 2000) : '↪️ Forwarded message',
+    },
+    include: messageInclude,
+  });
+  await bumpStreakAndXp(target.id, viewerId);
+  const dto = serializeMessage(created);
+  emitToUser(recipientId, 'chat:message:new', { message: dto });
+  emitToUser(viewerId, 'chat:message:new', { message: dto });
+  res.status(201).json({ ok: true, message: dto });
+});
+
+// CB2.3 Scheduled Messages
+chatRouter.get('/conversations/:id/scheduled', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const items = await prisma.scheduledMessage.findMany({
+    where: { conversationId: req.params.id, senderId: viewerId, sentAt: null },
+    orderBy: { sendAt: 'asc' },
+    take: 20,
+  });
+  res.json({
+    scheduled: items.map((s) => ({
+      id: s.id,
+      content: s.content,
+      sendAt: s.sendAt.toISOString(),
+    })),
+  });
+});
+
+chatRouter.post('/conversations/:id/scheduled', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const schema = z.object({
+    content: z.string().trim().min(1).max(2000),
+    sendAt: z.string().min(1),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Enter a message and valid future date/time.' });
+    return;
+  }
+  try { assertSafeText(parsed.data.content); } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : 'Blocked by Safety Filter.' }); return; }
+
+  const sendDate = new Date(parsed.data.sendAt);
+  if (Number.isNaN(sendDate.getTime()) || sendDate.getTime() < Date.now() + 15000) {
+    res.status(400).json({ error: 'Pick a time at least 1 minute in the future.' });
+    return;
+  }
+  const conv = await prisma.conversation.findUnique({ where: { id: req.params.id } });
+  if (!conv || (conv.userAId !== viewerId && conv.userBId !== viewerId)) {
+    res.status(403).json({ error: 'Conversation unavailable.' });
+    return;
+  }
+  const created = await prisma.scheduledMessage.create({
+    data: {
+      conversationId: conv.id,
+      senderId: viewerId,
+      content: parsed.data.content,
+      sendAt: sendDate,
+    },
+  });
+  res.status(201).json({
+    scheduled: { id: created.id, content: created.content, sendAt: created.sendAt.toISOString() },
+  });
+});
+
+chatRouter.delete('/scheduled/:id', async (req: AuthenticatedRequest, res) => {
+  await prisma.scheduledMessage.deleteMany({ where: { id: req.params.id, senderId: req.auth!.user.id, sentAt: null } });
+  res.json({ ok: true });
+});
+
+// Lightweight background dispatcher for due Scheduled Messages (runs every 30s)
+setInterval(async () => {
+  try {
+    const due = await prisma.scheduledMessage.findMany({
+      where: { sentAt: null, sendAt: { lte: new Date() } },
+      include: { conversation: true },
+      take: 20,
+    });
+    for (const item of due) {
+      const recipientId = item.conversation.userAId === item.senderId ? item.conversation.userBId : item.conversation.userAId;
+      const msg = await prisma.message.create({
+        data: {
+          conversationId: item.conversationId,
+          senderId: item.senderId,
+          content: item.content,
+        },
+        include: messageInclude,
+      });
+      await prisma.scheduledMessage.update({ where: { id: item.id }, data: { sentAt: new Date() } });
+      await bumpStreakAndXp(item.conversationId, item.senderId);
+      const dto = serializeMessage(msg);
+      emitToUser(recipientId, 'chat:message:new', { message: dto });
+      emitToUser(item.senderId, 'chat:message:new', { message: dto });
+    }
+  } catch {
+    // Ignore transient DB errors
+  }
+}, 30000);

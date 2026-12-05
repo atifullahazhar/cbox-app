@@ -9,6 +9,8 @@ import {
   Heart,
   MessageCircle,
   Send,
+  Bookmark,
+  X,
 } from 'lucide-react';
 import type { PostAudience, PostCommentItem, PostItem } from '../../types';
 import { apiFetch } from '../../lib/api';
@@ -38,6 +40,9 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   // Likes & Comments state
   const [liked, setLiked] = useState(post.likedByMe);
+  const [saved, setSaved] = useState(Boolean(post.isSaved));
+  const [heartBurst, setHeartBurst] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [likeCount, setLikeCount] = useState(post.likeCount);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comments, setComments] = useState<PostCommentItem[]>([]);
@@ -250,6 +255,12 @@ export const PostCard: React.FC<PostCardProps> = ({
       >
         <img
           src={post.imageUrl}
+            onClick={() => setLightboxOpen(true)}
+            onDoubleClick={() => {
+              if (!liked) handleToggleLike();
+              setHeartBurst(true);
+              window.setTimeout(() => setHeartBurst(false), 750);
+            }}
           alt={post.caption || `Photo by ${post.author.primaryNickname}`}
           loading="lazy"
           className="w-full max-h-[540px] object-contain mx-auto"
@@ -278,6 +289,25 @@ export const PostCard: React.FC<PostCardProps> = ({
           <MessageCircle className="h-5 w-5" />
           <span>{commentCount}</span>
         </button>
+          <button
+            type="button"
+            onClick={async () => {
+              const prev = saved;
+              setSaved(!prev);
+              try {
+                const r = await apiFetch<{ isSaved: boolean }>(`/api/posts/${post.id}/bookmark`, { method: 'POST' });
+                setSaved(r.isSaved);
+              } catch {
+                setSaved(prev);
+              }
+            }}
+            title={saved ? 'Remove bookmark' : 'Save post'}
+            className={`ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+              saved ? 'text-cbox-accent bg-cbox-accent/10' : 'text-cbox-muted hover:text-cbox-text'
+            }`}
+          >
+            <Bookmark className={`h-4 w-4 ${saved ? 'fill-cbox-accent' : ''}`} />
+          </button>
       </div>
 
       {/* Caption / Edit Form */}
@@ -298,6 +328,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                 className="rounded-lg bg-cbox-elevated border border-cbox-border px-2.5 py-1.5 text-xs text-cbox-text"
               >
                 <option value="FRIENDS_ONLY">Friends only</option>
+              <option value="CLOSE_FRIENDS">💚 Close Friends</option>
                 <option value="PUBLIC">Public</option>
               </select>
               <div className="flex gap-2">
@@ -409,6 +440,22 @@ export const PostCard: React.FC<PostCardProps> = ({
           </div>
         )}
       </div>
+          {heartBurst && (
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
+          <span className="text-7xl cb-heart-burst">❤️</span>
+        </div>
+      )}
+      {lightboxOpen && (
+        <div
+          onClick={() => setLightboxOpen(false)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <button type="button" onClick={() => setLightboxOpen(false)} className="absolute top-4 right-4 p-2 rounded-full bg-white/15 text-white">
+            <X className="h-5 w-5" />
+          </button>
+          <img src={post.imageUrl} alt={post.caption || 'Full view'} className="max-h-[90vh] max-w-[95vw] rounded-2xl object-contain shadow-2xl" />
+        </div>
+      )}
     </article>
   );
 };

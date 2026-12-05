@@ -1,4 +1,4 @@
-import { assertSafeText } from '../services/moderation.js';
+import { assertSafeText, awardXp, getPlatformFeatureFlags, pushNotification } from '../services/moderation.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -25,6 +25,7 @@ function serializePost(post: any, viewerId: string) {
     id: post.id,
     caption: post.caption,
     audience: post.audience,
+    isPinned: Boolean(post.isPinned),
     imageUrl: `/api/media/${post.mediaId}`,
     mediaId: post.mediaId,
     isOwner: post.authorId === viewerId,
@@ -50,13 +51,15 @@ const postInclude = (viewerId: string) => ({
 
 postsRouter.get('/feed', async (req: AuthenticatedRequest, res) => {
   const viewerId = req.auth!.user.id;
-  const [friendIds, blockedIds] = await Promise.all([
+  const [friendIds, blockedIds, closeFriendOfRows] = await Promise.all([
     getFriendIds(viewerId),
     getBlockedUserIds(viewerId),
+    prisma.closeFriend.findMany({ where: { friendId: viewerId }, select: { userId: true } }),
   ]);
 
   const blockedArray = Array.from(blockedIds);
   const allowedFriendIds = friendIds.filter((id) => !blockedIds.has(id));
+  const closeFriendAuthorIds = closeFriendOfRows.map((r) => r.userId).filter((id) => !blockedIds.has(id));
 
   const posts = await prisma.post.findMany({
     where: {
@@ -68,6 +71,10 @@ postsRouter.get('/feed', async (req: AuthenticatedRequest, res) => {
         {
           audience: PostAudience.FRIENDS_ONLY,
           authorId: { in: allowedFriendIds },
+        },
+        {
+          audience: PostAudience.CLOSE_FRIENDS,
+          authorId: { in: closeFriendAuthorIds },
         },
       ],
     },
@@ -84,11 +91,46 @@ postsRouter.get('/mine', async (req: AuthenticatedRequest, res) => {
   const posts = await prisma.post.findMany({
     where: { authorId: viewerId, deletedAt: null },
     include: postInclude(viewerId),
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
     take: 50,
   });
 
   res.json({ posts: posts.map((p) => serializePost(p, viewerId)) });
+});
+
+
+postsRouter.get('/saved', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const rows = await prisma.savedPost.findMany({
+    where: { userId: viewerId },
+    include: { post: { include: postInclude(viewerId) } },
+    orderBy: { createdAt: 'desc' },
+    take: 40,
+  });
+  res.json({
+    posts: rows
+      .filter((r) => r.post && r.post.deletedAt === null)
+      .map((r) => ({ ...serializePost(r.post, viewerId), isSaved: true })),
+  });
+});
+
+postsRouter.post('/:id/bookmark', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const post = await prisma.post.findUnique({ where: { id: req.params.id } });
+  if (!post || post.deletedAt !== null) {
+    res.status(404).json({ error: 'Post not found.' });
+    return;
+  }
+  const existing = await prisma.savedPost.findUnique({
+    where: { userId_postId: { userId: viewerId, postId: post.id } },
+  });
+  if (existing) {
+    await prisma.savedPost.delete({ where: { id: existing.id } });
+    res.json({ ok: true, isSaved: false });
+  } else {
+    await prisma.savedPost.create({ data: { userId: viewerId, postId: post.id } });
+    res.json({ ok: true, isSaved: true });
+  }
 });
 
 postsRouter.get('/:id', async (req: AuthenticatedRequest, res) => {
@@ -107,6 +149,10 @@ postsRouter.get('/:id', async (req: AuthenticatedRequest, res) => {
 });
 
 postsRouter.post('/', uploadLimiter, upload.single('image'), async (req: AuthenticatedRequest, res) => {
+  if (getPlatformFeatureFlags().publicFeedFreeze && req.body?.audience === 'PUBLIC') {
+    res.status(503).json({ error: 'Public posting is temporarily paused by Developer Control.' });
+    return;
+  }
   if (!req.file) {
     res.status(400).json({ error: 'Please select a photo before posting.' });
     return;
@@ -152,6 +198,23 @@ postsRouter.post('/', uploadLimiter, upload.single('image'), async (req: Authent
       });
     });
 
+    awardXp(req.auth!.user.id, 15);
+    const taggedMatches = (parsed.data.caption.match(/@([a-zA-Z0-9_.]{3,24})/g) || []).slice(0, 5);
+    for (const rawTag of taggedMatches) {
+      const uname = rawTag.slice(1).toLowerCase();
+      prisma.user.findUnique({ where: { usernameNormalized: uname }, select: { id: true } }).then((u) => {
+        if (u && u.id !== req.auth!.user.id) {
+          pushNotification({
+            userId: u.id,
+            type: 'POST_TAG',
+            title: `@${req.auth!.user.usernameDisplay} tagged you in a post 📸`,
+            body: parsed.data.caption.slice(0, 120),
+            actorName: req.auth!.user.primaryNickname,
+            linkTab: 'posts',
+          });
+        }
+      }).catch(() => {});
+    }
     res.status(201).json({ post: serializePost(created, req.auth!.user.id) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to publish post.' });
@@ -331,4 +394,27 @@ postsRouter.delete('/comments/:commentId', async (req: AuthenticatedRequest, res
   });
 
   res.json({ ok: true });
+});
+
+postsRouter.patch('/:id/pin', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const post = await prisma.post.findUnique({ where: { id: req.params.id } });
+  if (!post || post.deletedAt !== null || post.authorId !== viewerId) {
+    res.status(404).json({ error: 'Post not found.' });
+    return;
+  }
+  const nextPinned = !post.isPinned;
+  if (nextPinned) {
+    const pinnedCount = await prisma.post.count({ where: { authorId: viewerId, deletedAt: null, isPinned: true } });
+    if (pinnedCount >= 3) {
+      res.status(400).json({ error: 'You can pin up to 3 posts on your profile.' });
+      return;
+    }
+  }
+  const updated = await prisma.post.update({
+    where: { id: post.id },
+    data: { isPinned: nextPinned },
+    include: postInclude(viewerId),
+  });
+  res.json({ post: serializePost(updated, viewerId) });
 });

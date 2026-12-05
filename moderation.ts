@@ -1,3 +1,5 @@
+import { prisma } from '../db/prisma.js';
+import { emitToUser } from '../realtime/socket.js';
 import sharp from 'sharp';
 
 const BLOCKED_MSG =
@@ -9,18 +11,47 @@ export interface PlatformFeatureFlags {
   storiesEnabled: boolean;
   callsEnabled: boolean;
   signupsEnabled: boolean;
+  mediaUploadsEnabled: boolean;
+  maintenanceMode: boolean;
+  publicFeedFreeze: boolean;
+}
+
+export interface PlatformConfig {
+  defaultThemeKey: string;
+  maxUploadMb: number;
+  nsfwSensitivity: 'strict' | 'balanced' | 'relaxed';
+  welcomeMessage: string;
+}
+
+export interface FeedbackEntry {
+  id: string;
+  username: string;
+  category: string;
+  message: string;
+  createdAt: string;
 }
 
 const runtimeState = {
   announcement: '',
   customBlockedWords: new Set<string>(),
+  reservedUsernames: new Set<string>(['founder', 'atif', 'official', 'chatterbox_hq', 'moderator']),
   safetyBlocksCount: 0,
+  feedbackInbox: [] as FeedbackEntry[],
   featureFlags: {
     eventsEnabled: true,
     storiesEnabled: true,
     callsEnabled: true,
     signupsEnabled: true,
+    mediaUploadsEnabled: true,
+    maintenanceMode: false,
+    publicFeedFreeze: false,
   } as PlatformFeatureFlags,
+  config: {
+    defaultThemeKey: 'midnight-neon',
+    maxUploadMb: 8,
+    nsfwSensitivity: 'balanced',
+    welcomeMessage: 'Welcome to Chatterbox!',
+  } as PlatformConfig,
 };
 
 export function getPlatformAnnouncement(): string {
@@ -39,6 +70,59 @@ export function getPlatformFeatureFlags(): PlatformFeatureFlags {
 export function updatePlatformFeatureFlags(patch: Partial<PlatformFeatureFlags>): PlatformFeatureFlags {
   runtimeState.featureFlags = { ...runtimeState.featureFlags, ...patch };
   return { ...runtimeState.featureFlags };
+}
+
+export function getPlatformConfig(): PlatformConfig {
+  return { ...runtimeState.config };
+}
+
+export function updatePlatformConfig(patch: Partial<PlatformConfig>): PlatformConfig {
+  if (patch.maxUploadMb !== undefined) {
+    patch.maxUploadMb = Math.min(Math.max(Number(patch.maxUploadMb) || 8, 1), 16);
+  }
+  runtimeState.config = { ...runtimeState.config, ...patch };
+  return { ...runtimeState.config };
+}
+
+export function getReservedUsernames(): string[] {
+  return Array.from(runtimeState.reservedUsernames).sort();
+}
+
+export function isExtraReservedUsername(normalized: string): boolean {
+  return runtimeState.reservedUsernames.has(normalized.toLowerCase());
+}
+
+export function addReservedUsername(handle: string): string[] {
+  const clean = handle.trim().toLowerCase().replace(/[^a-z0-9_.]/g, '');
+  if (clean.length >= 3 && clean.length <= 24) runtimeState.reservedUsernames.add(clean);
+  return getReservedUsernames();
+}
+
+export function removeReservedUsername(handle: string): string[] {
+  runtimeState.reservedUsernames.delete(handle.trim().toLowerCase());
+  return getReservedUsernames();
+}
+
+export function addFeedbackItem(username: string, category: string, message: string): FeedbackEntry {
+  const entry: FeedbackEntry = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    username,
+    category: category.slice(0, 32),
+    message: message.trim().slice(0, 600),
+    createdAt: new Date().toISOString(),
+  };
+  runtimeState.feedbackInbox.unshift(entry);
+  if (runtimeState.feedbackInbox.length > 100) runtimeState.feedbackInbox.pop();
+  return entry;
+}
+
+export function getFeedbackInbox(): FeedbackEntry[] {
+  return [...runtimeState.feedbackInbox];
+}
+
+export function dismissFeedbackItem(id: string): FeedbackEntry[] {
+  runtimeState.feedbackInbox = runtimeState.feedbackInbox.filter((f) => f.id !== id);
+  return getFeedbackInbox();
 }
 
 export function getCustomBlockedWords(): string[] {
@@ -62,7 +146,6 @@ export function getSafetyBlocksCount(): number {
   return runtimeState.safetyBlocksCount;
 }
 
-// Core English + Hindi/Hinglish abusive & explicit sexual terms
 const BLOCKED_EXACT_WORDS = new Set([
   'porn', 'porno', 'pornhub', 'xvideos', 'xnxx', 'xhamster', 'redtube', 'youporn',
   'brazzers', 'onlyfans', 'chaturbate', 'stripchat', 'spankbang', 'eporner', 'nhentai',
@@ -70,7 +153,6 @@ const BLOCKED_EXACT_WORDS = new Set([
   'dick', 'cock', 'penis', 'vagina', 'blowjob', 'handjob', 'dildo', 'cumshot', 'orgasm',
   'masturbate', 'fuck', 'fucker', 'fucking', 'motherfucker', 'mf', 'bitch', 'slut',
   'whore', 'bastard', 'asshole', 'cunt', 'rape', 'rapist',
-  // Hindi / Hinglish abusive & explicit terms
   'madarchod', 'mc', 'behenchod', 'bhenchod', 'bc', 'bhosdike', 'bhosdi', 'bhosda',
   'chutiya', 'chutiye', 'chut', 'choot', 'lund', 'lauda', 'lavda', 'gaand', 'gand',
   'gandu', 'randi', 'raand', 'harami', 'haramzada', 'kamina', 'kamine', 'kutta',
@@ -78,7 +160,6 @@ const BLOCKED_EXACT_WORDS = new Set([
   'mutthi', 'hawas', 'nangi', 'nanga',
 ]);
 
-// Adult domains & explicit URL patterns
 const BLOCKED_DOMAINS_AND_PATTERNS = [
   'pornhub.', 'xvideos.', 'xnxx.', 'xhamster.', 'redtube.', 'youporn.', 'tube8.',
   'spankbang.', 'eporner.', 'brazzers.', 'onlyfans.', 'fansly.', 'chaturbate.',
@@ -123,7 +204,6 @@ export function checkTextSafety(text: string): { safe: boolean; reason?: string 
     }
   }
 
-  // Check Developer Control custom blocked words/domains
   for (const custom of runtimeState.customBlockedWords) {
     if (lower.includes(custom) || normalized.includes(custom)) {
       runtimeState.safetyBlocksCount++;
@@ -246,7 +326,14 @@ export async function assertSafeImageBuffer(
     const overallRatio = skinPixels / totalPixels;
     const centerRatio = centerSkinPixels / Math.max(centerPixels, 1);
 
-    if (overallRatio >= 0.62 && centerRatio >= 0.72) {
+    const thresholds =
+      runtimeState.config.nsfwSensitivity === 'strict'
+        ? { overall: 0.52, center: 0.62 }
+        : runtimeState.config.nsfwSensitivity === 'relaxed'
+        ? { overall: 0.72, center: 0.80 }
+        : { overall: 0.62, center: 0.72 };
+
+    if (overallRatio >= thresholds.overall && centerRatio >= thresholds.center) {
       runtimeState.safetyBlocksCount++;
       throw new Error(
         'Blocked by Chatterbox Safety Filter: Potentially explicit or NSFW image detected and rejected.'
@@ -255,4 +342,94 @@ export async function assertSafeImageBuffer(
   } catch (err) {
     if (err instanceof Error && err.message.includes('Safety Filter')) throw err;
   }
+}
+
+
+// ==================== CB2.3 WHAT'S NEW CHANGELOG & ENGAGEMENT HELPERS ====================
+export interface WhatsNewState {
+  version: string;
+  title: string;
+  highlights: string[];
+}
+
+let whatsNewState: WhatsNewState = {
+  version: 'CB2.5',
+  title: 'Chatterbox CB2.5 — Crystal Minimal (Apple Glass) Edition',
+  highlights: [
+    'Redesigned Glassmorphic Chat UI with Date Dividers & Scroll-to-Bottom',
+    'Notifications Center (Bell), Daily Chat Streaks & XP Levels Leaderboard',
+    'View-Once Photos/Videos, Starred Messages, Forwarding & Scheduled Messages',
+    'Anonymous Q&A Box (Share to Story), Clickable #Hashtags & VC Screen Share',
+  ],
+};
+
+export function getWhatsNew(): WhatsNewState {
+  return whatsNewState;
+}
+
+export function setWhatsNew(next: Partial<WhatsNewState>): WhatsNewState {
+  whatsNewState = {
+    version: (next.version || whatsNewState.version).trim().slice(0, 16) || 'CB2.3',
+    title: (next.title || whatsNewState.title).trim().slice(0, 100),
+    highlights: Array.isArray(next.highlights)
+      ? next.highlights.map((h) => String(h).trim()).filter(Boolean).slice(0, 8)
+      : whatsNewState.highlights,
+  };
+  return whatsNewState;
+}
+
+export function awardXp(userId: string, amount: number): void {
+  if (!userId || amount <= 0) return;
+  prisma.user.update({ where: { id: userId }, data: { xp: { increment: amount } } }).catch(() => {});
+}
+
+export async function pushNotification(params: {
+  userId: string;
+  type: string;
+  title: string;
+  body?: string;
+  actorName?: string;
+  linkTab?: string;
+}): Promise<void> {
+  try {
+    const created = await prisma.notification.create({
+      data: {
+        userId: params.userId,
+        type: params.type.slice(0, 32),
+        title: params.title.slice(0, 120),
+        body: (params.body || '').slice(0, 280),
+        actorName: (params.actorName || '').slice(0, 48),
+        linkTab: (params.linkTab || 'profile').slice(0, 24),
+      },
+    });
+    emitToUser(params.userId, 'notification:new', {
+      id: created.id,
+      type: created.type,
+      title: created.title,
+      body: created.body,
+      actorName: created.actorName,
+      linkTab: created.linkTab,
+      isRead: false,
+      createdAt: created.createdAt.toISOString(),
+    });
+  } catch {
+    // Non-fatal
+  }
+}
+
+let celebrationNonce = 0;
+let maintenanceEndsAt = '';
+
+export function triggerCelebration(): number {
+  celebrationNonce = Date.now();
+  return celebrationNonce;
+}
+
+export function getCelebrationState(): { celebrationNonce: number; maintenanceEndsAt: string } {
+  return { celebrationNonce, maintenanceEndsAt };
+}
+
+export function setMaintenanceEndsAt(iso: string): string {
+  maintenanceEndsAt = iso.trim().slice(0, 40);
+  return maintenanceEndsAt;
 }

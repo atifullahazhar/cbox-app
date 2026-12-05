@@ -28,6 +28,7 @@ enum FriendRequestStatus {
 enum PostAudience {
   FRIENDS_ONLY
   PUBLIC
+  CLOSE_FRIENDS
 }
 
 enum MediaPurpose {
@@ -37,6 +38,9 @@ enum MediaPurpose {
   CHAT_IMAGE
   CHAT_AUDIO
   STORY_IMAGE
+  CHAT_VIDEO
+  PROFILE_AUDIO
+  CUSTOM_STICKER
 }
 
 enum MessageDeliveryState {
@@ -60,7 +64,26 @@ enum ReportStatus {
 enum GroupRole {
   OWNER
   ADMIN
+  VICE_ADMIN
   MEMBER
+}
+
+enum ChatRequestStatus {
+  PENDING
+  ACCEPTED
+  DENIED
+}
+
+enum BugStatus {
+  OPEN
+  IN_PROGRESS
+  FIXED
+  DISMISSED
+}
+
+enum CommunityChannelType {
+  TEXT
+  VOICE
 }
 
 enum EventRsvpStatus {
@@ -91,6 +114,27 @@ model User {
   hideOnlineStatus    Boolean         @default(false)
   disableReadReceipts Boolean         @default(false)
   role                UserRole        @default(USER)
+  isSuspended         Boolean         @default(false)
+  isVerified          Boolean         @default(false)
+  customFlair         String          @default("") @db.VarChar(32)
+  avatarFrame         String          @default("none") @db.VarChar(32)
+  profileEffect       String          @default("none") @db.VarChar(32)
+  customStatusEmoji   String          @default("") @db.VarChar(16)
+  customStatusText    String          @default("") @db.VarChar(80)
+  profileMusicTitle   String          @default("") @db.VarChar(80)
+  profileMusicArtist  String          @default("") @db.VarChar(64)
+  profileMusicPreset  String          @default("") @db.VarChar(32)
+  profileMusicMediaId String?
+  bioLinks            Json?
+  interestTags        String[]        @default([])
+  showProfileViews    Boolean         @default(true)
+  xp                  Int             @default(0)
+  allowAnonQa         Boolean         @default(true)
+  dndEnabled          Boolean         @default(false)
+  dndStart            String          @default("23:00") @db.VarChar(8)
+  dndEnd              String          @default("07:00") @db.VarChar(8)
+  checkInStreak       Int             @default(0)
+  lastCheckInDate     String          @default("") @db.VarChar(16)
   isDemo              Boolean         @default(false)
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
@@ -126,6 +170,26 @@ model User {
   reportsReceived     SafetyReport[]     @relation("ReportsReceived")
   pushSubscriptions   PushSubscription[] @relation("UserPushSubscriptions")
   auditEvents         AuditEvent[]       @relation("UserAuditEvents")
+  sentChatRequests    ChatRequest[]      @relation("ChatReqSender")
+  receivedChatRequests ChatRequest[]     @relation("ChatReqReceiver")
+  communitiesCreated  Community[]        @relation("CommunityCreator")
+  communityMemberships CommunityMember[] @relation("UserCommunityMemberships")
+  communityMessages   CommunityMessage[] @relation("UserCommunityMessages")
+  storyHighlights     StoryHighlight[]   @relation("UserStoryHighlights")
+  profileViewsReceived ProfileView[]     @relation("ProfileViewsReceived")
+  profileViewsMade    ProfileView[]      @relation("ProfileViewsMade")
+  closeFriends        CloseFriend[]      @relation("UserCloseFriends")
+  closeFriendOf       CloseFriend[]      @relation("UserCloseFriendOf")
+  moderationPrefsOwned UserModerationPref[] @relation("UserModPrefsOwned")
+  moderationPrefsTarget UserModerationPref[] @relation("UserModPrefsTarget")
+  customStickers      CustomSticker[]    @relation("UserCustomStickers")
+  bugReports          BugReport[]        @relation("UserBugReports")
+  notifications       Notification[]     @relation("UserNotifications")
+  starredMessages     StarredMessage[]   @relation("UserStarredMessages")
+  scheduledMessages   ScheduledMessage[] @relation("UserScheduledMessages")
+  anonQuestions       AnonQuestion[]     @relation("UserAnonQuestions")
+  savedPosts          SavedPost[]        @relation("UserSavedPosts")
+  quickReplies        QuickReply[]       @relation("UserQuickReplies")
 
   @@index([usernameNormalized])
   @@index([phoneNormalized])
@@ -202,6 +266,7 @@ model MediaAsset {
   byteSize    Int
   width       Int?
   height      Int?
+  fileData    Bytes?
   createdAt   DateTime     @default(now())
 
   owner       User         @relation("UploadedMedia", fields: [ownerId], references: [id], onDelete: Cascade)
@@ -265,6 +330,9 @@ model Conversation {
   hiddenByA             Boolean   @default(false)
   hiddenByB             Boolean   @default(false)
   disappearAfterSeconds Int       @default(0)
+  wallpaper             String    @default("default") @db.VarChar(32)
+  streakCount           Int       @default(0)
+  lastStreakDate        String    @default("") @db.VarChar(16)
   lastMessageAt         DateTime?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
@@ -272,6 +340,7 @@ model Conversation {
   userA                 User      @relation("ConversationUserA", fields: [userAId], references: [id], onDelete: Cascade)
   userB                 User      @relation("ConversationUserB", fields: [userBId], references: [id], onDelete: Cascade)
   messages              Message[]
+  scheduledMessages     ScheduledMessage[]
 
   @@unique([userAId, userBId])
   @@index([userAId, lastMessageAt])
@@ -288,6 +357,8 @@ model Message {
   mediaKind      String?              @db.VarChar(16)
   replyToId      String?
   deliveryState  MessageDeliveryState @default(SENT)
+  isViewOnce     Boolean              @default(false)
+  viewedAt       DateTime?
   expiresAt      DateTime?
   editedAt       DateTime?
   deletedAt      DateTime?
@@ -299,6 +370,7 @@ model Message {
   replyTo        Message?             @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
   replies        Message[]            @relation("MessageReplies")
   reactions      MessageReaction[]
+  starredBy      StarredMessage[]
 
   @@index([conversationId, createdAt])
   @@index([senderId])
@@ -325,6 +397,7 @@ model Group {
   description String         @default("") @db.VarChar(240)
   inviteCode  String         @unique @db.VarChar(24)
   creatorId   String
+  wallpaper   String         @default("default") @db.VarChar(32)
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
@@ -355,6 +428,8 @@ model GroupMessage {
   groupId   String
   senderId  String
   content   String   @db.VarChar(2000)
+  mediaId   String?
+  mediaKind String?  @db.VarChar(16)
   createdAt DateTime @default(now())
 
   group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
@@ -398,6 +473,7 @@ model Post {
   mediaId      String         @unique
   caption      String         @default("") @db.VarChar(1000)
   audience     PostAudience   @default(FRIENDS_ONLY)
+  isPinned     Boolean        @default(false)
   deletedAt    DateTime?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
@@ -406,6 +482,7 @@ model Post {
   media        MediaAsset     @relation(fields: [mediaId], references: [id], onDelete: Cascade)
   likes        PostLike[]
   comments     PostComment[]
+  savedBy      SavedPost[]
   reports      SafetyReport[] @relation("PostReports")
 
   @@index([authorId, deletedAt, createdAt])
@@ -514,4 +591,256 @@ model AuditEvent {
 
   @@index([actorId, createdAt])
   @@index([action, createdAt])
+}
+
+
+model ChatRequest {
+  id         String            @id @default(cuid())
+  senderId   String
+  receiverId String
+  status     ChatRequestStatus @default(PENDING)
+  deniedAt   DateTime?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  sender     User              @relation("ChatReqSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User              @relation("ChatReqReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@index([receiverId, status])
+}
+
+model Community {
+  id             String             @id @default(cuid())
+  name           String             @db.VarChar(64)
+  description    String             @default("") @db.VarChar(300)
+  iconEmoji      String             @default("🌐") @db.VarChar(16)
+  bannerGradient String             @default("from-sky-600 to-indigo-900") @db.VarChar(64)
+  isPublic       Boolean            @default(true)
+  inviteCode     String             @unique @db.VarChar(24)
+  creatorId      String
+  createdAt      DateTime           @default(now())
+
+  creator        User               @relation("CommunityCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  channels       CommunityChannel[]
+  members        CommunityMember[]
+}
+
+model CommunityChannel {
+  id                 String               @id @default(cuid())
+  communityId        String
+  name               String               @db.VarChar(40)
+  type               CommunityChannelType @default(TEXT)
+  topic              String               @default("") @db.VarChar(160)
+  readonlyForMembers Boolean              @default(false)
+  slowModeSeconds    Int                  @default(0)
+  position           Int                  @default(0)
+  createdAt          DateTime             @default(now())
+
+  community          Community            @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  messages           CommunityMessage[]
+
+  @@index([communityId, position])
+}
+
+model CommunityMember {
+  id          String    @id @default(cuid())
+  communityId String
+  userId      String
+  role        GroupRole @default(MEMBER)
+  joinedAt    DateTime  @default(now())
+
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user        User      @relation("UserCommunityMemberships", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId])
+}
+
+model CommunityMessage {
+  id        String           @id @default(cuid())
+  channelId String
+  senderId  String
+  content   String           @default("") @db.VarChar(2000)
+  mediaId   String?
+  mediaKind String?          @db.VarChar(16)
+  isPinned  Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  channel   CommunityChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  sender    User             @relation("UserCommunityMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([channelId, createdAt])
+}
+
+
+model StoryHighlight {
+  id         String   @id @default(cuid())
+  userId     String
+  title      String   @db.VarChar(32)
+  coverEmoji String   @default("✨") @db.VarChar(16)
+  storyIds   String[] @default([])
+  createdAt  DateTime @default(now())
+
+  user       User     @relation("UserStoryHighlights", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model ProfileView {
+  id            String   @id @default(cuid())
+  profileUserId String
+  viewerId      String
+  viewedAt      DateTime @default(now())
+
+  profileUser   User     @relation("ProfileViewsReceived", fields: [profileUserId], references: [id], onDelete: Cascade)
+  viewer        User     @relation("ProfileViewsMade", fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@unique([profileUserId, viewerId])
+  @@index([profileUserId, viewedAt])
+}
+
+model CloseFriend {
+  id        String   @id @default(cuid())
+  userId    String
+  friendId  String
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserCloseFriends", fields: [userId], references: [id], onDelete: Cascade)
+  friend    User     @relation("UserCloseFriendOf", fields: [friendId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, friendId])
+  @@index([userId])
+  @@index([friendId])
+}
+
+model UserModerationPref {
+  id           String   @id @default(cuid())
+  ownerId      String
+  targetId     String
+  isMuted      Boolean  @default(false)
+  isRestricted Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+
+  owner        User     @relation("UserModPrefsOwned", fields: [ownerId], references: [id], onDelete: Cascade)
+  target       User     @relation("UserModPrefsTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, targetId])
+  @@index([ownerId])
+}
+
+
+model CustomSticker {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String   @db.VarChar(32)
+  mediaId   String
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserCustomStickers", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model BugReport {
+  id          String    @id @default(cuid())
+  reporterId  String
+  title       String    @db.VarChar(100)
+  section     String    @default("General") @db.VarChar(32)
+  severity    String    @default("MEDIUM") @db.VarChar(16)
+  description String    @db.VarChar(1000)
+  deviceInfo  String    @default("") @db.VarChar(240)
+  status      BugStatus @default(OPEN)
+  devNote     String    @default("") @db.VarChar(400)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  reporter    User      @relation("UserBugReports", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([reporterId])
+}
+
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   @db.VarChar(32)
+  title     String   @db.VarChar(120)
+  body      String   @default("") @db.VarChar(280)
+  actorName String   @default("") @db.VarChar(48)
+  linkTab   String   @default("profile") @db.VarChar(24)
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model StarredMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  messageId String
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserStarredMessages", fields: [userId], references: [id], onDelete: Cascade)
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, messageId])
+  @@index([userId, createdAt])
+}
+
+model ScheduledMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  content        String       @db.VarChar(2000)
+  sendAt         DateTime
+  sentAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation("UserScheduledMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([sentAt, sendAt])
+  @@index([senderId, conversationId])
+}
+
+model AnonQuestion {
+  id          String    @id @default(cuid())
+  recipientId String
+  question    String    @db.VarChar(300)
+  answer      String    @default("") @db.VarChar(500)
+  answeredAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  recipient   User      @relation("UserAnonQuestions", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
+}
+
+
+model SavedPost {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserSavedPosts", fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, createdAt])
+}
+
+model QuickReply {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String   @db.VarChar(32)
+  text      String   @db.VarChar(400)
+  createdAt DateTime @default(now())
+
+  user      User     @relation("UserQuickReplies", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

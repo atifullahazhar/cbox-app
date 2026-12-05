@@ -1,0 +1,27 @@
+{
+  "name": "chatterbox-cb1",
+  "version": "2.5.0",
+  "private": true,
+  "description": "Chatterbox CB2.5 — 100 Themes, Social Chat, Official Events, Persistent Media & Developer Control",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=18.20.0"
+  },
+  "scripts": {
+    "dev": "concurrently \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend run db:generate && npm --prefix backend run build && npm --prefix frontend run build",
+    "start": "npm --prefix backend run start",
+    "render:build": "npm install --include=dev && npm --prefix backend install --include=dev && npm --prefix frontend install --include=dev && npm --prefix backend run db:generate && npm --prefix backend run build && npm --prefix frontend run build",
+    "render:start": "npm --prefix backend run db:migrate && npm --prefix backend run start",
+    "db:migrate": "npm --prefix backend run db:migrate",
+    "test": "npm --prefix backend run test"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

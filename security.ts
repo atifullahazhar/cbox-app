@@ -144,6 +144,27 @@ export interface SafeUserDTO {
   theme?: 'SYSTEM' | 'LIGHT' | 'DARK';
   themeKey?: string;
   role?: 'USER' | 'DEVELOPER';
+  isVerified?: boolean;
+  customFlair?: string;
+  avatarFrame?: string;
+  profileEffect?: string;
+  customStatusEmoji?: string;
+  customStatusText?: string;
+  profileMusicTitle?: string;
+  profileMusicArtist?: string;
+  profileMusicPreset?: string;
+  profileMusicUrl?: string | null;
+  bioLinks?: Array<{ label: string; url: string }>;
+  interestTags?: string[];
+  showProfileViews?: boolean;
+  xp?: number;
+  level?: number;
+  allowAnonQa?: boolean;
+  dndEnabled?: boolean;
+  dndStart?: string;
+  dndEnd?: string;
+  checkInStreak?: number;
+  lastCheckInDate?: string;
   isDemo?: boolean;
   createdAt?: string;
 }
@@ -158,8 +179,30 @@ export function toPublicUserDTO(user: {
   bio: string;
   avatarMediaId: string | null;
   bannerMediaId: string | null;
+  role?: 'USER' | 'DEVELOPER';
+  isVerified?: boolean;
+  customFlair?: string;
+  avatarFrame?: string;
+  profileEffect?: string;
+  customStatusEmoji?: string;
+  customStatusText?: string;
+  profileMusicTitle?: string;
+  profileMusicArtist?: string;
+  profileMusicPreset?: string;
+  profileMusicMediaId?: string | null;
+  bioLinks?: unknown;
+  interestTags?: string[];
+  showProfileViews?: boolean;
+  xp?: number;
+  allowAnonQa?: boolean;
   isDemo?: boolean;
 }): SafeUserDTO {
+  const rawLinks = Array.isArray(user.bioLinks) ? user.bioLinks : [];
+  const bioLinks = rawLinks
+    .filter((l: any) => l && typeof l.label === 'string' && typeof l.url === 'string')
+    .slice(0, 5)
+    .map((l: any) => ({ label: l.label, url: l.url }));
+
   return {
     id: user.id,
     username: user.usernameDisplay,
@@ -170,6 +213,23 @@ export function toPublicUserDTO(user: {
     bio: user.bio,
     avatarUrl: user.avatarMediaId ? `/api/media/${user.avatarMediaId}` : null,
     bannerUrl: user.bannerMediaId ? `/api/media/${user.bannerMediaId}` : null,
+    role: user.role,
+    isVerified: Boolean(user.isVerified),
+    customFlair: user.customFlair || '',
+    avatarFrame: user.avatarFrame || 'none',
+    profileEffect: user.profileEffect || 'none',
+    customStatusEmoji: user.customStatusEmoji || '',
+    customStatusText: user.customStatusText || '',
+    profileMusicTitle: user.profileMusicTitle || '',
+    profileMusicArtist: user.profileMusicArtist || '',
+    profileMusicPreset: user.profileMusicPreset || '',
+    profileMusicUrl: user.profileMusicMediaId ? `/api/media/${user.profileMusicMediaId}` : null,
+    bioLinks,
+    interestTags: Array.isArray(user.interestTags) ? user.interestTags : [],
+    showProfileViews: user.showProfileViews !== false,
+    xp: user.xp ?? 0,
+    level: Math.min(50, Math.floor(Math.sqrt((user.xp ?? 0) / 25)) + 1),
+    allowAnonQa: user.allowAnonQa !== false,
     isDemo: user.isDemo,
   };
 }
@@ -193,6 +253,26 @@ export function toSelfUserDTO(user: {
   theme: 'SYSTEM' | 'LIGHT' | 'DARK';
   themeKey?: string;
   role: 'USER' | 'DEVELOPER';
+  isVerified?: boolean;
+  customFlair?: string;
+  avatarFrame?: string;
+  profileEffect?: string;
+  customStatusEmoji?: string;
+  customStatusText?: string;
+  profileMusicTitle?: string;
+  profileMusicArtist?: string;
+  profileMusicPreset?: string;
+  profileMusicMediaId?: string | null;
+  bioLinks?: unknown;
+  interestTags?: string[];
+  showProfileViews?: boolean;
+  xp?: number;
+  allowAnonQa?: boolean;
+  dndEnabled?: boolean;
+  dndStart?: string;
+  dndEnd?: string;
+  checkInStreak?: number;
+  lastCheckInDate?: string;
   isDemo: boolean;
   createdAt: Date;
 }): SafeUserDTO {
@@ -205,7 +285,12 @@ export function toSelfUserDTO(user: {
     hideOnlineStatus: Boolean(user.hideOnlineStatus),
     disableReadReceipts: Boolean(user.disableReadReceipts),
     theme: user.theme,
-    themeKey: user.themeKey || 'midnight-neon',
+    themeKey: user.themeKey || 'crystal-glass',
+    dndEnabled: Boolean(user.dndEnabled),
+    dndStart: user.dndStart || '23:00',
+    dndEnd: user.dndEnd || '07:00',
+    checkInStreak: user.checkInStreak ?? 0,
+    lastCheckInDate: user.lastCheckInDate || '',
     role: user.role,
     createdAt: user.createdAt.toISOString(),
   };

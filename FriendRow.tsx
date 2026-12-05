@@ -38,8 +38,8 @@ export const FriendRow: React.FC<FriendRowProps> = ({
     <div
       className={`relative flex items-center gap-3 p-3 rounded-xl border transition ${
         selected
-          ? 'bg-cbox-accent/10 border-cbox-accent/40'
-          : 'bg-cbox-surface border-cbox-border hover:bg-cbox-elevated/60'
+          ? 'bg-cbox-accent/12 border-cbox-accent/50 shadow-sm'
+          : 'bg-cbox-surface/90 border-cbox-border hover:border-cbox-accent/30 hover:bg-cbox-elevated/50'
       }`}
     >
       <button
@@ -55,9 +55,16 @@ export const FriendRow: React.FC<FriendRowProps> = ({
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-cbox-text truncate">
-              {item.friend.primaryNickname}
-            </p>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <p className="text-sm font-semibold text-cbox-text truncate">
+                {item.friend.primaryNickname}
+              </p>
+              {(item.streakCount ?? 0) > 0 && (
+                <span title={`${item.streakCount}-day chat streak!`} className="px-1.5 py-0.5 rounded-full bg-orange-500/15 text-orange-400 text-[10px] font-black shrink-0">
+                  🔥 {item.streakCount}
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {item.unreadCount > 0 && (
                 <span className="px-1.5 min-w-[20px] h-5 flex items-center justify-center text-[11px] font-bold rounded-full bg-cbox-accent text-slate-950">

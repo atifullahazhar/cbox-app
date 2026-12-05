@@ -67,6 +67,13 @@ export async function canViewPost(viewerId: string, post: {
   if (blockState.anyBlock) return false;
 
   if (post.audience === PostAudience.PUBLIC) return true;
+  if (post.audience === PostAudience.CLOSE_FRIENDS) {
+    const cf = await prisma.closeFriend.findUnique({
+      where: { userId_friendId: { userId: post.authorId, friendId: viewerId } },
+      select: { id: true },
+    });
+    return Boolean(cf);
+  }
   return areFriends(viewerId, post.authorId);
 }
 
@@ -76,13 +83,20 @@ export async function canViewStory(viewerId: string, story: {
   expiresAt: Date;
   deletedAt: Date | null;
 }): Promise<boolean> {
-  if (story.deletedAt !== null || story.expiresAt <= new Date()) return false;
+  if (story.deletedAt !== null) return false;
   if (story.authorId === viewerId) return true;
 
   const blockState = await getBlockState(viewerId, story.authorId);
   if (blockState.anyBlock) return false;
 
   if (story.audience === PostAudience.PUBLIC) return true;
+  if (story.audience === PostAudience.CLOSE_FRIENDS) {
+    const cf = await prisma.closeFriend.findUnique({
+      where: { userId_friendId: { userId: story.authorId, friendId: viewerId } },
+      select: { id: true },
+    });
+    return Boolean(cf);
+  }
   return areFriends(viewerId, story.authorId);
 }
 
@@ -107,8 +121,21 @@ export async function canViewMedia(viewerId: string, mediaId: string): Promise<b
     return canViewStory(viewerId, asset.story);
   }
 
-  if (asset.purpose === 'CHAT_IMAGE' || asset.purpose === 'CHAT_AUDIO') {
-    if (!asset.message) return asset.ownerId === viewerId;
+  if (asset.purpose === 'CHAT_IMAGE' || asset.purpose === 'CHAT_AUDIO' || asset.purpose === 'CHAT_VIDEO') {
+    if (!asset.message) {
+      // Group or Community media asset (no 1:1 message relation)
+      const grpMsg = await prisma.groupMessage.findFirst({ where: { mediaId: asset.id }, select: { groupId: true } });
+      if (grpMsg) {
+        const mem = await prisma.groupMember.findUnique({ where: { groupId_userId: { groupId: grpMsg.groupId, userId: viewerId } } });
+        return Boolean(mem);
+      }
+      const commMsg = await prisma.communityMessage.findFirst({ where: { mediaId: asset.id }, include: { channel: { select: { communityId: true } } } });
+      if (commMsg) {
+        const mem = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: commMsg.channel.communityId, userId: viewerId } } });
+        return Boolean(mem);
+      }
+      return asset.ownerId === viewerId;
+    }
     if (asset.message.deletedAt !== null) return false;
     const conv = asset.message.conversation;
     if (conv.userAId !== viewerId && conv.userBId !== viewerId) return false;

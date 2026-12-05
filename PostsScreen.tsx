@@ -19,6 +19,7 @@ export const PostsScreen: React.FC<PostsScreenProps> = ({ onStatsChanged, onNoti
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [stories, setStories] = useState<StoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeHashtag, setActiveHashtag] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [profileUsername, setProfileUsername] = useState<string | null>(null);
   const [reportPost, setReportPost] = useState<PostItem | null>(null);
@@ -117,7 +118,50 @@ export const PostsScreen: React.FC<PostsScreenProps> = ({ onStatsChanged, onNoti
         />
       ) : (
         <div className="space-y-5">
-          {posts.map((post) => (
+          {(() => {
+            const tagCounts = new Map<string, number>();
+            posts.forEach((p) => {
+              const matches = p.caption.match(/#[a-zA-Z0-9_]+/g) || [];
+              matches.forEach((t) => {
+                const k = t.toLowerCase();
+                tagCounts.set(k, (tagCounts.get(k) || 0) + 1);
+              });
+            });
+            const trending = Array.from(tagCounts.entries())
+              .sort((a, b) => b[1] - a[1])
+              .map(([tag]) => tag)
+              .slice(0, 8);
+            const displayTags = trending.length > 0 ? trending : ['#gaming', '#minecraft', '#vibes', '#chatterbox'];
+            return (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveHashtag(null)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
+                    !activeHashtag ? 'bg-cbox-accent text-slate-950 border-cbox-accent' : 'bg-cbox-surface border-cbox-border text-cbox-muted'
+                  }`}
+                >
+                  🔥 Explore All
+                </button>
+                {displayTags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setActiveHashtag(activeHashtag === tag ? null : tag)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
+                      activeHashtag === tag ? 'bg-cbox-violet text-white border-cbox-violet' : 'bg-cbox-surface border-cbox-border text-cbox-text'
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
+          {(activeHashtag
+            ? posts.filter((p) => p.caption.toLowerCase().includes(activeHashtag))
+            : posts
+          ).map((post) => (
             <PostCard
               key={post.id}
               post={post}

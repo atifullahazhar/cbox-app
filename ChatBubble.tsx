@@ -1,3 +1,4 @@
+import { isStickerMessage, isCustomStickerMessage } from '../ui/RankBadge';
 import React, { useRef, useState } from 'react';
 import {
   RotateCcw,
@@ -9,6 +10,9 @@ import {
   Pencil,
   Trash2,
   Ban,
+  Eye,
+  Forward,
+  Star,
 } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 
@@ -24,6 +28,9 @@ interface ChatBubbleProps {
   onReact?: (emoji: string) => void;
   onEdit?: (newContent: string) => Promise<void>;
   onDelete?: () => Promise<void>;
+  onStar?: () => void;
+  onForward?: () => void;
+  onOpenViewOnce?: () => void;
 }
 
 export const ChatBubble: React.FC<ChatBubbleProps> = ({
@@ -36,12 +43,17 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
   onReact,
   onEdit,
   onDelete,
+  onStar,
+  onForward,
+  onOpenViewOnce,
 }) => {
   const [showActions, setShowActions] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState(message.content);
   const [speed, setSpeed] = useState<1 | 1.5 | 2>(1);
+  const [heartPop, setHeartPop] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const isDeleted = Boolean(message.deletedAt);
@@ -75,14 +87,32 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
         setShowPicker(false);
       }}
     >
-      <div className={`flex items-end gap-1.5 max-w-[88%] sm:max-w-[74%] ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
+      <div
+        className={`flex items-end gap-1.5 max-w-[88%] sm:max-w-[74%] ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}
+        onDoubleClick={() => {
+          if (!isDeleted && onReact) {
+            onReact('❤️');
+            setHeartPop(true);
+            window.setTimeout(() => setHeartPop(false), 750);
+          }
+        }}
+        onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
+        onTouchEnd={(e) => {
+          if (touchStartX.current !== null && !isDeleted && onReply) {
+            const dx = e.changedTouches[0].clientX - touchStartX.current;
+            if (dx > 55) onReply();
+          }
+          touchStartX.current = null;
+        }}
+        onClick={() => setShowActions((v) => !v)}
+      >
         <div
           className={`rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words ${
             isDeleted
               ? 'bg-cbox-elevated/60 text-cbox-muted italic border border-cbox-border'
               : isOwn
-                ? 'bg-cbox-accent text-slate-950 rounded-br-md font-medium'
-                : 'bg-cbox-elevated text-cbox-text border border-cbox-border rounded-bl-md'
+                ? 'relative bg-gradient-to-br from-cbox-accent to-cbox-accent-hover text-white rounded-br-sm font-medium shadow-md'
+                : 'bg-cbox-surface/95 text-cbox-text border border-cbox-border rounded-bl-sm shadow-sm backdrop-blur-sm'
           } ${message.deliveryState === 'FAILED' ? 'opacity-80 ring-1 ring-cbox-danger' : ''}`}
         >
           {/* Quoted Reply Preview */}
@@ -132,6 +162,29 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
             </form>
           ) : (
             <>
+              {message.isViewOnce ? (
+                message.viewedAt ? (
+                  <div className="flex items-center gap-2 py-1 text-xs opacity-75 italic">
+                    <Eye className="h-4 w-4" />
+                    <span>Opened · View-Once media expired</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenViewOnce?.();
+                    }}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition mb-1 ${
+                      isOwn ? 'border-slate-950/30 bg-slate-950/15 text-slate-950' : 'border-cbox-accent/40 bg-cbox-accent/15 text-cbox-accent'
+                    }`}
+                  >
+                    <Eye className="h-4 w-4" />
+                    <span>1x View-Once {message.mediaKind === 'VIDEO' ? 'Video' : 'Photo'} · Tap to Open</span>
+                  </button>
+                )
+              ) : (
+                <>
               {/* In-Chat Image */}
               {message.mediaKind === 'IMAGE' && message.mediaUrl && (
                 <a href={message.mediaUrl} target="_blank" rel="noreferrer" className="block mb-1.5">
@@ -142,6 +195,16 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                     className="rounded-xl max-h-64 w-auto object-cover border border-black/10"
                   />
                 </a>
+              )}
+
+              {/* In-Chat Short Video Clip */}
+              {message.mediaKind === 'VIDEO' && message.mediaUrl && (
+                <video
+                  src={message.mediaUrl}
+                  controls
+                  preload="metadata"
+                  className="mb-1.5 rounded-xl max-h-64 w-full border border-black/10"
+                />
               )}
 
               {/* In-Chat Voice Note with Speed Control */}
@@ -166,7 +229,36 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                 </div>
               )}
 
-              {message.content && <p className="whitespace-pre-wrap">{message.content}</p>}
+                </>
+              )}
+
+              {message.content && (() => {
+                const cst = isCustomStickerMessage(message.content);
+                if (cst) {
+                  return <img src={cst.url} alt={cst.label} loading="lazy" decoding="async" className="h-32 w-32 object-contain rounded-2xl drop-shadow-md my-0.5 cb-pop-in" />;
+                }
+                const st = isStickerMessage(message.content);
+                if (st) {
+                  return (
+                    <div className="flex items-center gap-2 py-1">
+                      <span className="text-3xl">{st.emoji}</span>
+                      <span className="text-sm font-black">{st.label}</span>
+                    </div>
+                  );
+                }
+                const urlMatch = message.content.match(/https?:\/\/[^\s]+/i);
+                return (
+                  <div className="space-y-1">
+                    {heartPop && <span className="pointer-events-none absolute -top-3 right-2 text-xl cb-heart-burst">❤️</span>}
+                    <p className="whitespace-pre-wrap">{message.content}</p>
+                    {urlMatch && (
+                      <a href={urlMatch[0]} target="_blank" rel="noopener noreferrer" className="block px-2.5 py-1 rounded-xl bg-black/10 text-[11px] underline truncate">
+                        🔗 {urlMatch[0]}
+                      </a>
+                    )}
+                  </div>
+                );
+              })()}
             </>
           )}
         </div>
@@ -196,6 +288,26 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                 className="p-1.5 rounded-lg text-cbox-muted hover:text-cbox-text hover:bg-cbox-elevated"
               >
                 <Reply className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {onStar && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onStar(); }}
+                title={message.isStarred ? 'Unstar message' : 'Star message'}
+                className={`p-1 rounded-md hover:bg-cbox-elevated ${message.isStarred ? 'text-amber-400' : 'text-cbox-muted hover:text-amber-400'}`}
+              >
+                <Star className={`h-3.5 w-3.5 ${message.isStarred ? 'fill-amber-400' : ''}`} />
+              </button>
+            )}
+            {onForward && !message.isViewOnce && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onForward(); }}
+                title="Forward message"
+                className="p-1 rounded-md text-cbox-muted hover:text-cbox-accent hover:bg-cbox-elevated"
+              >
+                <Forward className="h-3.5 w-3.5" />
               </button>
             )}
             {isOwn && onEdit && !message.mediaKind && (
