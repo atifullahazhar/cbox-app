@@ -370,3 +370,28 @@ button:not(:disabled):active {
 .cb-heart-burst { animation: cbHeartBurst 700ms ease-out forwards; }
 .cb-vc-speaking { animation: cbVcWave 1.4s infinite; }
 .cb-eq-bar { display: inline-block; width: 2.5px; border-radius: 999px; background: currentColor; animation: cbEqBar 0.75s ease-in-out infinite; }
+
+
+/* ==================== CB2.6 APPLE GLASS 2.0 (VISIONOS) ==================== */
+[data-theme='crystal-glass'] body,
+:root body {
+  background-image:
+    radial-gradient(at 12% 8%, rgba(56, 189, 248, 0.14) 0px, transparent 48%),
+    radial-gradient(at 88% 12%, rgba(129, 140, 248, 0.13) 0px, transparent 45%),
+    radial-gradient(at 50% 92%, rgba(244, 114, 182, 0.08) 0px, transparent 50%);
+  background-attachment: fixed;
+}
+
+.cb-bento-card {
+  background: rgb(var(--cbox-surface) / 0.78);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid rgb(var(--cbox-border) / 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 10px 28px rgba(15, 23, 42, 0.055);
+}
+
+.cb-cobalt-bubble {
+  background: linear-gradient(135deg, #0a84ff 0%, #0066ee 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(0, 122, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}

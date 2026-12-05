@@ -17,6 +17,7 @@ interface AppShellProps {
   unreadNotifications?: number;
   onOpenNotifications?: () => void;
   onToggleQuickTheme?: () => void;
+  onOpenCommandPalette?: () => void;
   children: React.ReactNode;
 }
 
@@ -32,6 +33,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   unreadNotifications = 0,
   onOpenNotifications,
   onToggleQuickTheme,
+  onOpenCommandPalette,
   children,
 }) => {
   return (
@@ -46,6 +48,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         onOpenBugReport={onOpenBugReport}
         unreadNotifications={unreadNotifications}
         onOpenNotifications={onOpenNotifications}
+        onOpenCommandPalette={onOpenCommandPalette}
       />
 
       <div className="md:pl-64 flex-1 flex flex-col min-w-0">

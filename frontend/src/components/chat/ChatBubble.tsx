@@ -13,6 +13,9 @@ import {
   Eye,
   Forward,
   Star,
+  Pin,
+  Play,
+  Pause,
 } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 
@@ -31,6 +34,7 @@ interface ChatBubbleProps {
   onStar?: () => void;
   onForward?: () => void;
   onOpenViewOnce?: () => void;
+  onPin?: () => void;
 }
 
 export const ChatBubble: React.FC<ChatBubbleProps> = ({
@@ -46,12 +50,15 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
   onStar,
   onForward,
   onOpenViewOnce,
+  onPin,
 }) => {
   const [showActions, setShowActions] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState(message.content);
   const [speed, setSpeed] = useState<1 | 1.5 | 2>(1);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioPct, setAudioPct] = useState(0);
   const [heartPop, setHeartPop] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -111,7 +118,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
             isDeleted
               ? 'bg-cbox-elevated/60 text-cbox-muted italic border border-cbox-border'
               : isOwn
-                ? 'relative bg-gradient-to-br from-cbox-accent to-cbox-accent-hover text-white rounded-br-sm font-medium shadow-md'
+                ? 'relative cb-cobalt-bubble rounded-br-sm font-medium'
                 : 'bg-cbox-surface/95 text-cbox-text border border-cbox-border rounded-bl-sm shadow-sm backdrop-blur-sm'
           } ${message.deliveryState === 'FAILED' ? 'opacity-80 ring-1 ring-cbox-danger' : ''}`}
         >
@@ -207,21 +214,56 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                 />
               )}
 
-              {/* In-Chat Voice Note with Speed Control */}
+              {/* CB2.6 Custom Glass Voice-Note Waveform Player */}
               {message.mediaKind === 'AUDIO' && message.mediaUrl && (
-                <div className="flex items-center gap-2 min-w-[210px] py-0.5">
+                <div className="flex items-center gap-2.5 min-w-[230px] py-1">
                   <audio
                     ref={audioRef}
                     src={message.mediaUrl}
-                    controls
                     preload="metadata"
-                    className="h-9 max-w-[190px]"
+                    onTimeUpdate={(e) => {
+                      const el = e.currentTarget;
+                      if (el.duration) setAudioPct(Math.round((el.currentTime / el.duration) * 100));
+                    }}
+                    onEnded={() => { setAudioPlaying(false); setAudioPct(0); }}
+                    className="hidden"
                   />
                   <button
                     type="button"
-                    onClick={cycleSpeed}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
-                      isOwn ? 'bg-slate-950/15 text-slate-950' : 'bg-cbox-surface text-cbox-text border border-cbox-border'
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const el = audioRef.current;
+                      if (!el) return;
+                      if (audioPlaying) { el.pause(); setAudioPlaying(false); }
+                      else { el.playbackRate = speed; el.play().then(() => setAudioPlaying(true)).catch(() => {}); }
+                    }}
+                    className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 shadow-sm transition ${
+                      isOwn ? 'bg-white text-cbox-accent' : 'bg-cbox-accent text-white'
+                    }`}
+                  >
+                    {audioPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 ml-0.5" />}
+                  </button>
+                  <div className="flex items-center gap-[3px] flex-1 h-7">
+                    {[35, 65, 95, 50, 80, 100, 60, 40, 85, 70, 95, 45, 75, 55, 90, 60, 40, 65].map((h, i) => {
+                      const activeBar = (i / 18) * 100 <= audioPct;
+                      return (
+                        <span
+                          key={i}
+                          style={{ height: `${Math.max(22, h)}%` }}
+                          className={`w-[3px] rounded-full transition-colors ${
+                            activeBar
+                              ? isOwn ? 'bg-white' : 'bg-cbox-accent'
+                              : isOwn ? 'bg-white/40' : 'bg-cbox-muted/40'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); cycleSpeed(); }}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                      isOwn ? 'bg-white/20 text-white' : 'bg-cbox-elevated text-cbox-text border border-cbox-border'
                     }`}
                   >
                     {speed}x
@@ -308,6 +350,16 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                 className="p-1 rounded-md text-cbox-muted hover:text-cbox-accent hover:bg-cbox-elevated"
               >
                 <Forward className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {onPin && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onPin(); }}
+                title="Pin message to top"
+                className="p-1 rounded-md text-cbox-muted hover:text-cbox-accent hover:bg-cbox-elevated"
+              >
+                <Pin className="h-3.5 w-3.5" />
               </button>
             )}
             {isOwn && onEdit && !message.mediaKind && (

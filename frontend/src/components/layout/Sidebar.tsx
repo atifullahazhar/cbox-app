@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, MessageCircle, Images, Compass, Terminal, Download, Bug, Bell } from 'lucide-react';
+import { User, MessageCircle, Images, Compass, Terminal, Download, Bug, Bell, Search } from 'lucide-react';
 import type { NavSection, SafeUser } from '../../types';
 import { CboxLogo } from '../ui/CboxLogo';
 import { Avatar } from '../ui/Avatar';
@@ -14,6 +14,7 @@ interface SidebarProps {
   onOpenBugReport?: () => void;
   unreadNotifications?: number;
   onOpenNotifications?: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -26,6 +27,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenBugReport,
   unreadNotifications = 0,
   onOpenNotifications,
+  onOpenCommandPalette,
 }) => {
   const isDeveloper = user.role === 'DEVELOPER';
 
@@ -73,7 +75,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
+      {onOpenCommandPalette && (
+        <div className="px-3 pt-3">
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            className="w-full px-3 py-2 rounded-2xl bg-cbox-elevated/80 border border-cbox-border text-xs text-cbox-muted hover:border-cbox-accent flex items-center justify-between gap-2 transition"
+          >
+            <span className="flex items-center gap-1.5 truncate"><Search className="h-3.5 w-3.5" /> Search...</span>
+            <span className="px-1.5 py-0.5 rounded-md bg-cbox-surface border border-cbox-border text-[9px] font-bold">Ctrl+K</span>
+          </button>
+        </div>
+      )}
+      <nav className="flex-1 px-3 py-3 space-y-1.5 overflow-y-auto">
         {items.map((item) => {
           const isActive = active === item.id;
           return (

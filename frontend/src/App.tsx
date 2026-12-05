@@ -75,7 +75,7 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    document.title = chatBadgeCount > 0 ? `(${chatBadgeCount}) Chatterbox CB2.5` : 'Chatterbox CB2.5 — Social Chat & Communities';
+    document.title = chatBadgeCount > 0 ? `(${chatBadgeCount}) Chatterbox CB2.6` : 'Chatterbox CB2.6 — Social Chat & Communities';
   }, [chatBadgeCount]);
 
   const notify = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'info') => {
@@ -338,6 +338,7 @@ export const App: React.FC = () => {
             onOpenBugReport={user.role !== 'DEVELOPER' ? () => setBugModalOpen(true) : undefined}
             unreadNotifications={notifications.filter((n) => !n.isRead).length}
             onOpenNotifications={() => setNotifOpen(true)}
+            onOpenCommandPalette={() => setCmdOpen(true)}
             onToggleQuickTheme={async () => {
               const nextKey = activeThemeKey === 'midnight-glass' ? 'crystal-glass' : 'midnight-glass';
               localStorage.setItem('chatterbox_theme_key', nextKey);
@@ -347,7 +348,7 @@ export const App: React.FC = () => {
           >
             {updateReady && (
               <div className="mb-3 px-4 py-2.5 rounded-2xl border border-cbox-success/40 bg-cbox-success/15 text-xs font-bold text-cbox-text flex items-center justify-between gap-2">
-                <span>🚀 New Chatterbox CB2.5 update ready!</span>
+                <span>🚀 New Chatterbox CB2.6 update ready!</span>
                 <button type="button" onClick={() => window.location.reload()} className="px-3 py-1 rounded-xl bg-cbox-success text-slate-950 text-[11px] font-bold">
                   Refresh Now
                 </button>

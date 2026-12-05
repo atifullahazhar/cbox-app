@@ -81,6 +81,8 @@ communitiesRouter.get('/', async (req: AuthenticatedRequest, res) => {
         bannerGradient: c.bannerGradient,
         isPublic: c.isPublic,
         inviteCode: c.inviteCode,
+      countdownTitle: c.countdownTitle || '',
+      countdownTarget: c.countdownTarget ? c.countdownTarget.toISOString() : null,
         myRole: null,
         memberCount: c._count.members,
         channelCount: c._count.channels,
@@ -507,4 +509,32 @@ communitiesRouter.delete('/:id', async (req: AuthenticatedRequest, res) => {
   }
   await prisma.community.delete({ where: { id: comm.id } });
   res.json({ ok: true });
+});
+
+
+// CB2.6 Community Live Countdown Card (Owner / Admin)
+communitiesRouter.patch('/:id/countdown', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const mem = await prisma.communityMember.findUnique({
+    where: { communityId_userId: { communityId: req.params.id, userId: viewerId } },
+  });
+  if (!mem || (mem.role !== 'OWNER' && mem.role !== 'ADMIN')) {
+    res.status(403).json({ error: 'Only Community Owners or Admins can set a countdown.' });
+    return;
+  }
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 80) : '';
+  const targetStr = typeof req.body?.target === 'string' ? req.body.target : '';
+  const targetDate = targetStr ? new Date(targetStr) : null;
+  const updated = await prisma.community.update({
+    where: { id: req.params.id },
+    data: {
+      countdownTitle: title,
+      countdownTarget: targetDate && !Number.isNaN(targetDate.getTime()) ? targetDate : null,
+    },
+  });
+  res.json({
+    ok: true,
+    countdownTitle: updated.countdownTitle,
+    countdownTarget: updated.countdownTarget ? updated.countdownTarget.toISOString() : null,
+  });
 });

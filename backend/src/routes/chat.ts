@@ -281,6 +281,7 @@ chatRouter.post('/conversations/with/:friendId', async (req: AuthenticatedReques
       disappearAfterSeconds: conversation.disappearAfterSeconds,
       wallpaper: conversation.wallpaper || 'default',
       streakCount: conversation.streakCount ?? 0,
+      pinnedMessageId: conversation.pinnedMessageId ?? null,
       hiddenInVault: conversation.userAId === viewerId ? conversation.hiddenByA : conversation.hiddenByB,
       lastMessageAt: conversation.lastMessageAt?.toISOString() ?? null,
     },
@@ -326,6 +327,7 @@ chatRouter.get('/conversations/:id/messages', async (req: AuthenticatedRequest, 
       disappearAfterSeconds: conversation.disappearAfterSeconds,
       wallpaper: conversation.wallpaper || 'default',
       streakCount: conversation.streakCount ?? 0,
+      pinnedMessageId: conversation.pinnedMessageId ?? null,
       hiddenInVault: conversation.userAId === viewerId ? conversation.hiddenByA : conversation.hiddenByB,
     },
     messages: await (async () => {
@@ -953,3 +955,55 @@ setInterval(async () => {
     // Ignore transient DB errors
   }
 }, 30000);
+
+
+// CB2.6 Pin / Unpin Message in 1:1 Conversation
+chatRouter.patch('/conversations/:id/pin', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const messageId = typeof req.body?.messageId === 'string' ? req.body.messageId : null;
+  const conv = await prisma.conversation.findUnique({ where: { id: req.params.id } });
+  if (!conv || (conv.userAId !== viewerId && conv.userBId !== viewerId)) {
+    res.status(403).json({ error: 'Access denied.' });
+    return;
+  }
+  await prisma.conversation.update({
+    where: { id: conv.id },
+    data: { pinnedMessageId: messageId },
+  });
+  const otherId = conv.userAId === viewerId ? conv.userBId : conv.userAId;
+  emitToUser(otherId, 'chat:pin:updated', { conversationId: conv.id, pinnedMessageId: messageId });
+  res.json({ ok: true, pinnedMessageId: messageId });
+});
+
+// CB2.6 Shared Media & Links Gallery for Conversation
+chatRouter.get('/conversations/:id/media-gallery', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const conv = await prisma.conversation.findUnique({ where: { id: req.params.id } });
+  if (!conv || (conv.userAId !== viewerId && conv.userBId !== viewerId)) {
+    res.status(403).json({ error: 'Access denied.' });
+    return;
+  }
+  const msgs = await prisma.message.findMany({
+    where: { conversationId: conv.id, deletedAt: null, isViewOnce: false },
+    orderBy: { createdAt: 'desc' },
+    take: 120,
+    select: { id: true, content: true, mediaId: true, mediaKind: true, createdAt: true },
+  });
+  const media = msgs
+    .filter((m) => m.mediaId && (m.mediaKind === 'IMAGE' || m.mediaKind === 'VIDEO'))
+    .map((m) => ({
+      id: m.id,
+      url: `/api/media/${m.mediaId}`,
+      kind: m.mediaKind,
+      caption: m.content,
+      createdAt: m.createdAt.toISOString(),
+    }));
+  const links: Array<{ id: string; url: string; createdAt: string }> = [];
+  for (const m of msgs) {
+    const found = m.content.match(/https?:\/\/[^\s]+/gi);
+    if (found) {
+      for (const u of found) links.push({ id: `${m.id}-${links.length}`, url: u, createdAt: m.createdAt.toISOString() });
+    }
+  }
+  res.json({ media, links: links.slice(0, 40) });
+});

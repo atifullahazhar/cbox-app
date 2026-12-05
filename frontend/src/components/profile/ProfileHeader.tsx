@@ -56,7 +56,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   const xpPct = Math.min(100, Math.max(8, Math.round(((xpVal - prevXp) / Math.max(1, nextXp - prevXp)) * 100)));
 
   return (
-    <section className="relative rounded-2xl border border-cbox-border bg-cbox-surface overflow-hidden shadow-soft">
+    <section className="relative rounded-3xl cb-bento-card overflow-hidden">
       {/* Wide Customizable Banner + CB2.1 Profile Effect Overlay */}
       <div className="relative h-40 sm:h-52 w-full bg-gradient-to-r from-slate-900 via-sky-950 to-indigo-950 overflow-hidden">
         {user.bannerUrl && (
@@ -135,39 +135,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-4 pt-2">
-            <div className="text-center px-1">
-              <p className="text-lg font-bold text-cbox-text">{stats.postCount}</p>
-              <p className="text-xs text-cbox-muted">Posts</p>
-            </div>
-            <div className="h-7 w-px bg-cbox-border" />
-            <button
-              type="button"
-              onClick={onOpenFriendsList}
-              className="text-center rounded-xl px-2 py-1 hover:bg-cbox-elevated transition"
-              title="View Friends & Close Friends"
-            >
-              <p className="text-lg font-bold text-cbox-text">{stats.friendCount}</p>
-              <p className="text-xs text-cbox-accent font-medium">Friends</p>
-            </button>
-            {user.showProfileViews !== false && typeof stats.profileViewsCount === 'number' && (
-              <>
-                <div className="h-7 w-px bg-cbox-border" />
-                <button
-                  type="button"
-                  onClick={onOpenVisitors}
-                  className="text-center rounded-xl px-2 py-1 hover:bg-cbox-elevated transition"
-                  title="Recent Profile Visitors"
-                >
-                  <p className="text-lg font-bold text-cbox-text flex items-center justify-center gap-1">
-                    <Eye className="h-3.5 w-3.5 text-cbox-violet" />
-                    {stats.profileViewsCount}
-                  </p>
-                  <p className="text-xs text-cbox-muted">Views</p>
-                </button>
-              </>
-            )}
-          </div>
+
         </div>
 
         {/* Identity, Badges, Music, Bio, Tags, Links */}
@@ -198,24 +166,70 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             <p className="text-sm text-cbox-muted">@{user.username}</p>
           </div>
 
-          <div className="max-w-xs space-y-1">
-            <div className="flex justify-between text-[10px] font-bold text-cbox-muted">
-              <span>Level {lvl} Progress</span>
-              <span className="text-cbox-accent">{xpVal} XP · {xpPct}%</span>
+          {/* CB2.6 Modular Apple Bento-Grid Stats, XP Bar & Music Visualizer */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div className="rounded-2xl cb-bento-card p-3.5 flex flex-col justify-between gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-1 gap-2">
+                <div>
+                  <p className="text-lg font-black text-cbox-text leading-tight">{stats.postCount}</p>
+                  <p className="text-[11px] text-cbox-muted font-medium">Posts</p>
+                </div>
+                <button type="button" onClick={onOpenFriendsList} className="text-left hover:opacity-80 transition">
+                  <p className="text-lg font-black text-cbox-text leading-tight">{stats.friendCount}</p>
+                  <p className="text-[11px] text-cbox-accent font-semibold">Friends</p>
+                </button>
+                {user.showProfileViews !== false && typeof stats.profileViewsCount === 'number' && (
+                  <button type="button" onClick={onOpenVisitors} className="text-left hover:opacity-80 transition">
+                    <p className="text-lg font-black text-cbox-text leading-tight flex items-center gap-1">
+                      <Eye className="h-3.5 w-3.5 text-cbox-accent" />
+                      {stats.profileViewsCount}
+                    </p>
+                    <p className="text-[11px] text-cbox-muted font-medium">Views</p>
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="h-1.5 rounded-full bg-cbox-elevated overflow-hidden">
-              <div className="h-full rounded-full bg-gradient-to-r from-cbox-accent to-cbox-violet transition-all duration-500" style={{ width: `${xpPct}%` }} />
+
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={onOpenLeaderboard}
+                className="rounded-2xl cb-bento-card p-3.5 text-left space-y-2 hover:border-cbox-accent/50 transition"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-cbox-text">
+                    <span className="text-cbox-accent">XP</span> Level {lvl}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-lg bg-cbox-accent text-white text-[10px] font-black">{lvl}</span>
+                </div>
+                <div className="h-2 rounded-full bg-cbox-elevated overflow-hidden">
+                  <div className="h-full rounded-full bg-cbox-accent transition-all duration-500" style={{ width: `${xpPct}%` }} />
+                </div>
+                <p className="text-[10px] text-cbox-muted">{xpVal} XP · {xpPct}% to Lv. {lvl + 1}</p>
+              </button>
+
+              <div className="rounded-2xl cb-bento-card p-3 flex items-center justify-between gap-2">
+                {user.profileMusicUrl || user.profileMusicPreset ? (
+                  <ProfileMusicPill
+                    title={user.profileMusicTitle}
+                    artist={user.profileMusicArtist}
+                    preset={user.profileMusicPreset}
+                    audioUrl={user.profileMusicUrl}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onOpenCustomize}
+                    className="text-[11px] font-semibold text-cbox-muted hover:text-cbox-accent transition"
+                  >
+                    🎵 Add Profile Theme Song
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
           <ProfileBadgeShelf badges={badges} />
-
-          <ProfileMusicPill
-            title={user.profileMusicTitle}
-            artist={user.profileMusicArtist}
-            preset={user.profileMusicPreset}
-            audioUrl={user.profileMusicUrl}
-          />
 
           {user.bio ? (
             <p className="text-sm text-cbox-text/90 leading-relaxed max-w-2xl whitespace-pre-wrap">

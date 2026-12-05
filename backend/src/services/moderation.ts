@@ -353,8 +353,8 @@ export interface WhatsNewState {
 }
 
 let whatsNewState: WhatsNewState = {
-  version: 'CB2.5',
-  title: 'Chatterbox CB2.5 — Crystal Minimal (Apple Glass) Edition',
+  version: 'CB2.6',
+  title: 'Chatterbox CB2.6 — Apple Glass 2.0 (VisionOS Edition)',
   highlights: [
     'Redesigned Glassmorphic Chat UI with Date Dividers & Scroll-to-Bottom',
     'Notifications Center (Bell), Daily Chat Streaks & XP Levels Leaderboard',

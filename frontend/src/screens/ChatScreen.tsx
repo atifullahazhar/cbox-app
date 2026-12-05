@@ -17,6 +17,9 @@ import {
   ChevronDown,
   Trash2,
   Download,
+  Images,
+  Pin,
+  X,
 } from 'lucide-react';
 import type {
   ChatMessage,
@@ -109,6 +112,12 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const [schedTime, setSchedTime] = useState('');
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [chatFolder, setChatFolder] = useState<'all' | 'unread' | 'streaks'>('all');
+  const [pinnedMessageId, setPinnedMessageId] = useState<string | null>(null);
+  const [mediaGalleryOpen, setMediaGalleryOpen] = useState(false);
+  const [galleryData, setGalleryData] = useState<{ media: Array<{ id: string; url: string; kind: string; caption: string }>; links: Array<{ id: string; url: string }> }>({ media: [], links: [] });
+  const [customNicknames, setCustomNicknames] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem('cbox_custom_nicknames') || '{}'); } catch { return {}; }
+  });
 
   function syncTotalBadge(friendList: FriendListItem[], reqList: FriendRequestItem[]) {
     const unread = friendList.reduce((acc, f) => acc + (f.unreadCount || 0), 0);
@@ -565,6 +574,21 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
 
           <button
             type="button"
+            onClick={async () => {
+              if (!activeConversationId) return;
+              setMediaGalleryOpen(true);
+              try {
+                const r = await apiFetch<{ media: Array<{ id: string; url: string; kind: string; caption: string }>; links: Array<{ id: string; url: string }> }>(`/api/chat/conversations/${activeConversationId}/media-gallery`);
+                setGalleryData(r);
+              } catch {}
+            }}
+            title="Shared Media & Links Gallery"
+            className="p-2 rounded-xl bg-cbox-elevated border border-cbox-border text-cbox-accent hover:bg-cbox-accent/15 transition"
+          >
+            <Images className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={() => {
               const lines = messages.map((m) => `[${new Date(m.createdAt).toLocaleString()}] ${m.senderId === currentUser.id ? 'You' : activeFriend.friend.primaryNickname}: ${m.content || (m.mediaKind || '')}`);
               const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
@@ -641,6 +665,31 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
           </button>
         </div>
       </header>
+      {pinnedMessageId && (() => {
+        const pm = messages.find((x) => x.id === pinnedMessageId);
+        if (!pm) return null;
+        return (
+          <div className="px-4 py-2 cb-bento-card border-b border-cbox-border flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <Pin className="h-3.5 w-3.5 text-cbox-accent shrink-0" />
+              <span className="font-bold text-cbox-accent shrink-0">Pinned:</span>
+              <span className="text-cbox-text truncate">{pm.content || (pm.mediaKind ? `[${pm.mediaKind}]` : 'Pinned message')}</span>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                setPinnedMessageId(null);
+                if (activeConversationId) {
+                  await apiFetch(`/api/chat/conversations/${activeConversationId}/pin`, { method: 'PATCH', body: JSON.stringify({ messageId: null }) }).catch(() => {});
+                }
+              }}
+              className="p-1 rounded-lg text-cbox-muted hover:text-cbox-text"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      })()}
 
       <div
         onScroll={(e) => {
@@ -709,6 +758,13 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                     } catch {}
                   }}
                   onForward={() => setForwardMsg(m)}
+                  onPin={async () => {
+                    if (!activeConversationId) return;
+                    const nextId = pinnedMessageId === m.id ? null : m.id;
+                    setPinnedMessageId(nextId);
+                    await apiFetch(`/api/chat/conversations/${activeConversationId}/pin`, { method: 'PATCH', body: JSON.stringify({ messageId: nextId }) }).catch(() => {});
+                    onNotify(nextId ? 'Message pinned to top! 📌' : 'Message unpinned.', 'info');
+                  }}
                   onOpenViewOnce={async () => {
                     try {
                       const r = await apiFetch<{ mediaUrl: string | null; mediaKind: string }>(`/api/chat/messages/${m.id}/view-once`, { method: 'POST' });
@@ -1187,6 +1243,60 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                   </button>
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      <Modal open={mediaGalleryOpen} onClose={() => setMediaGalleryOpen(false)} title="Shared Media & Links Gallery" maxWidthClass="max-w-lg">
+        <div className="space-y-4 max-h-[65vh] overflow-y-auto">
+          <div className="space-y-2">
+            <p className="text-xs font-bold text-cbox-text">Photos & Videos ({galleryData.media.length})</p>
+            {galleryData.media.length === 0 ? (
+              <p className="text-xs text-cbox-muted">No shared media in this chat yet.</p>
+            ) : (
+              <div className="grid grid-cols-3 gap-1.5">
+                {galleryData.media.map((item) => (
+                  <a key={item.id} href={item.url} target="_blank" rel="noreferrer" className="aspect-square rounded-xl overflow-hidden border border-cbox-border bg-cbox-elevated block">
+                    {item.kind === 'VIDEO' ? (
+                      <video src={item.url} className="h-full w-full object-cover" />
+                    ) : (
+                      <img src={item.url} alt={item.caption || 'Shared'} loading="lazy" className="h-full w-full object-cover" />
+                    )}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="space-y-2 pt-2 border-t border-cbox-border">
+            <p className="text-xs font-bold text-cbox-text">Shared Links ({galleryData.links.length})</p>
+            {galleryData.links.length === 0 ? (
+              <p className="text-xs text-cbox-muted">No links shared yet.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {galleryData.links.map((l) => (
+                  <a key={l.id} href={l.url} target="_blank" rel="noopener noreferrer" className="block p-2 rounded-xl bg-cbox-elevated/60 border border-cbox-border text-xs text-cbox-accent underline truncate">
+                    🔗 {l.url}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+          {activeFriend && (
+            <div className="space-y-2 pt-2 border-t border-cbox-border">
+              <p className="text-xs font-bold text-cbox-text">Custom Chat Nickname for @{activeFriend.friend.username}</p>
+              <input
+                type="text"
+                maxLength={32}
+                value={customNicknames[activeFriend.friend.id] || ''}
+                onChange={(e) => {
+                  const next = { ...customNicknames, [activeFriend.friend.id]: e.target.value };
+                  setCustomNicknames(next);
+                  localStorage.setItem('cbox_custom_nicknames', JSON.stringify(next));
+                }}
+                placeholder={`Default: ${activeFriend.friend.primaryNickname}`}
+                className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text"
+              />
             </div>
           )}
         </div>

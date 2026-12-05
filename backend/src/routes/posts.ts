@@ -16,7 +16,7 @@ postsRouter.use(requireAuth);
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: env.maxUploadBytes, files: 1 },
+  limits: { fileSize: env.maxUploadBytes, files: 4 },
 });
 
 function serializePost(post: any, viewerId: string) {
@@ -27,6 +27,10 @@ function serializePost(post: any, viewerId: string) {
     audience: post.audience,
     isPinned: Boolean(post.isPinned),
     imageUrl: `/api/media/${post.mediaId}`,
+    imageUrls: [
+      `/api/media/${post.mediaId}`,
+      ...(Array.isArray(post.extraMediaIds) ? post.extraMediaIds.map((id: string) => `/api/media/${id}`) : []),
+    ],
     mediaId: post.mediaId,
     isOwner: post.authorId === viewerId,
     likeCount: post._count?.likes ?? likes.length,
@@ -148,12 +152,18 @@ postsRouter.get('/:id', async (req: AuthenticatedRequest, res) => {
   res.json({ post: serializePost(post, viewerId) });
 });
 
-postsRouter.post('/', uploadLimiter, upload.single('image'), async (req: AuthenticatedRequest, res) => {
+postsRouter.post('/', uploadLimiter, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'images', maxCount: 4 }]), async (req: AuthenticatedRequest, res) => {
   if (getPlatformFeatureFlags().publicFeedFreeze && req.body?.audience === 'PUBLIC') {
     res.status(503).json({ error: 'Public posting is temporarily paused by Developer Control.' });
     return;
   }
-  if (!req.file) {
+  const filesMap = (req.files || {}) as Record<string, Express.Multer.File[]>;
+  const uploadedFiles: Express.Multer.File[] = [
+    ...(filesMap.image || []),
+    ...(filesMap.images || []),
+  ].slice(0, 4);
+  const primaryFile = uploadedFiles[0];
+  if (!primaryFile) {
     res.status(400).json({ error: 'Please select a photo before posting.' });
     return;
   }
@@ -171,14 +181,33 @@ postsRouter.post('/', uploadLimiter, upload.single('image'), async (req: Authent
 
   try {
     const stored = await processAndStoreImage({
-      buffer: req.file.buffer,
-      declaredMimeType: req.file.mimetype,
-      originalFilename: req.file.originalname,
+      buffer: primaryFile.buffer,
+      declaredMimeType: primaryFile.mimetype,
+      originalFilename: primaryFile.originalname,
       ownerId: req.auth!.user.id,
       purpose: MediaPurpose.POST_IMAGE,
     });
 
+    const extraStoredList = [];
+    for (const ef of uploadedFiles.slice(1)) {
+      const es = await processAndStoreImage({
+        buffer: ef.buffer,
+        declaredMimeType: ef.mimetype,
+        originalFilename: ef.originalname,
+        ownerId: req.auth!.user.id,
+        purpose: MediaPurpose.POST_IMAGE,
+      });
+      extraStoredList.push(es);
+    }
+
     const created = await prisma.$transaction(async (tx) => {
+      const extraIds: string[] = [];
+      for (const es of extraStoredList) {
+        const ea = await tx.mediaAsset.create({
+          data: { ownerId: req.auth!.user.id, purpose: MediaPurpose.POST_IMAGE, ...es },
+        });
+        extraIds.push(ea.id);
+      }
       const asset = await tx.mediaAsset.create({
         data: {
           ownerId: req.auth!.user.id,
@@ -191,6 +220,7 @@ postsRouter.post('/', uploadLimiter, upload.single('image'), async (req: Authent
         data: {
           authorId: req.auth!.user.id,
           mediaId: asset.id,
+          extraMediaIds: extraIds,
           caption: parsed.data.caption,
           audience: parsed.data.audience,
         },

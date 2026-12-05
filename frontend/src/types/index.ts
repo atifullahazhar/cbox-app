@@ -8,7 +8,6 @@ export type NavSection = 'profile' | 'chat' | 'posts' | 'communities' | 'develop
 
 export interface SafeUser {
   id: string;
-  isSaved?: boolean;
   username: string;
   usernameNormalized: string;
   primaryNickname: string;
@@ -102,6 +101,8 @@ export interface CommunitySummary {
   myRole: GroupRank | null;
   memberCount: number;
   channelCount: number;
+  countdownTitle?: string;
+  countdownTarget?: string | null;
   createdAt: string;
 }
 
@@ -256,10 +257,12 @@ export interface GroupPollItem {
 
 export interface PostItem {
   id: string;
+  isSaved?: boolean;
   isPinned?: boolean;
   caption: string;
   audience: PostAudience;
   imageUrl: string;
+  imageUrls?: string[];
   mediaId: string;
   isOwner: boolean;
   likeCount: number;

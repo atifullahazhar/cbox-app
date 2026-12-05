@@ -110,7 +110,7 @@ model User {
   avatarMediaId       String?
   bannerMediaId       String?
   theme               ThemePreference @default(DARK)
-  themeKey            String          @default("midnight-neon") @db.VarChar(32)
+  themeKey            String          @default("crystal-glass") @db.VarChar(32)
   hideOnlineStatus    Boolean         @default(false)
   disableReadReceipts Boolean         @default(false)
   role                UserRole        @default(USER)
@@ -333,6 +333,7 @@ model Conversation {
   wallpaper             String    @default("default") @db.VarChar(32)
   streakCount           Int       @default(0)
   lastStreakDate        String    @default("") @db.VarChar(16)
+  pinnedMessageId       String?
   lastMessageAt         DateTime?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
@@ -471,6 +472,7 @@ model Post {
   id           String         @id @default(cuid())
   authorId     String
   mediaId      String         @unique
+  extraMediaIds String[]      @default([])
   caption      String         @default("") @db.VarChar(1000)
   audience     PostAudience   @default(FRIENDS_ONLY)
   isPinned     Boolean        @default(false)
@@ -619,6 +621,8 @@ model Community {
   isPublic       Boolean            @default(true)
   inviteCode     String             @unique @db.VarChar(24)
   creatorId      String
+  countdownTitle String             @default("") @db.VarChar(80)
+  countdownTarget DateTime?
   createdAt      DateTime           @default(now())
 
   creator        User               @relation("CommunityCreator", fields: [creatorId], references: [id], onDelete: Cascade)

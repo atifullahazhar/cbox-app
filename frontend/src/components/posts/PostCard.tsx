@@ -43,6 +43,9 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [saved, setSaved] = useState(Boolean((post as any).isSaved));
   const [heartBurst, setHeartBurst] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [slideIdx, setSlideIdx] = useState(0);
+  const carouselUrls = (post.imageUrls && post.imageUrls.length > 0) ? post.imageUrls : [post.imageUrl];
+  const activeImgUrl = carouselUrls[slideIdx] || post.imageUrl;
   const [likeCount, setLikeCount] = useState(post.likeCount);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comments, setComments] = useState<PostCommentItem[]>([]);
@@ -254,7 +257,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         className="bg-cbox-bg border-y border-cbox-border select-none"
       >
         <img
-          src={post.imageUrl}
+          src={activeImgUrl}
             onClick={() => setLightboxOpen(true)}
             onDoubleClick={() => {
               if (!liked) handleToggleLike();
@@ -265,6 +268,18 @@ export const PostCard: React.FC<PostCardProps> = ({
           loading="lazy"
           className="w-full max-h-[540px] object-contain mx-auto"
         />
+          {carouselUrls.length > 1 && (
+            <div className="flex items-center justify-center gap-1.5 py-2 bg-cbox-surface/80">
+              {carouselUrls.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setSlideIdx(i)}
+                  className={`h-2 rounded-full transition-all ${slideIdx === i ? 'w-5 bg-cbox-accent' : 'w-2 bg-cbox-muted/40'}`}
+                />
+              ))}
+            </div>
+          )}
       </div>
 
       {/* Likes & Comments Action Bar */}
@@ -453,7 +468,7 @@ export const PostCard: React.FC<PostCardProps> = ({
           <button type="button" onClick={() => setLightboxOpen(false)} className="absolute top-4 right-4 p-2 rounded-full bg-white/15 text-white">
             <X className="h-5 w-5" />
           </button>
-          <img src={post.imageUrl} alt={post.caption || 'Full view'} className="max-h-[90vh] max-w-[95vw] rounded-2xl object-contain shadow-2xl" />
+          <img src={activeImgUrl} alt={post.caption || 'Full view'} className="max-h-[90vh] max-w-[95vw] rounded-2xl object-contain shadow-2xl" />
         </div>
       )}
     </article>

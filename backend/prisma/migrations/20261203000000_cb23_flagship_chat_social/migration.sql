@@ -92,3 +92,13 @@ CREATE TABLE IF NOT EXISTS "QuickReply" (
     CONSTRAINT "QuickReply_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 CREATE INDEX IF NOT EXISTS "QuickReply_userId_createdAt_idx" ON "QuickReply"("userId", "createdAt");
+
+
+-- Chatterbox CB2.6 Extensions (Crystal Minimal Default + Pin + Carousel + Countdown)
+ALTER TABLE "User" ALTER COLUMN "themeKey" SET DEFAULT 'crystal-glass';
+UPDATE "User" SET "themeKey" = 'crystal-glass' WHERE "themeKey" = 'midnight-neon';
+
+ALTER TABLE "Conversation" ADD COLUMN IF NOT EXISTS "pinnedMessageId" TEXT;
+ALTER TABLE "Post" ADD COLUMN IF NOT EXISTS "extraMediaIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+ALTER TABLE "Community" ADD COLUMN IF NOT EXISTS "countdownTitle" VARCHAR(80) NOT NULL DEFAULT '';
+ALTER TABLE "Community" ADD COLUMN IF NOT EXISTS "countdownTarget" TIMESTAMP(3);

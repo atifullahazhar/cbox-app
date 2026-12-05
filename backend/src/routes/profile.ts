@@ -785,6 +785,59 @@ profileRouter.delete('/me/quick-replies/:id', async (req: AuthenticatedRequest, 
   res.json({ ok: true });
 });
 
+
+// CB2.6 Universal Search (Users, Communities, Public Posts)
+profileRouter.get('/search-all', async (req: AuthenticatedRequest, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (q.length < 2) {
+    res.json({ users: [], communities: [], posts: [] });
+    return;
+  }
+  const [users, communities, posts] = await Promise.all([
+    prisma.user.findMany({
+      where: {
+        isPrivateProfile: false,
+        isSuspended: false,
+        OR: [
+          { usernameNormalized: { contains: q.toLowerCase() } },
+          { primaryNickname: { contains: q, mode: 'insensitive' } },
+        ],
+      },
+      take: 8,
+    }),
+    prisma.community.findMany({
+      where: {
+        isPublic: true,
+        OR: [
+          { name: { contains: q, mode: 'insensitive' } },
+          { description: { contains: q, mode: 'insensitive' } },
+        ],
+      },
+      take: 6,
+    }),
+    prisma.post.findMany({
+      where: {
+        audience: PostAudience.PUBLIC,
+        deletedAt: null,
+        caption: { contains: q, mode: 'insensitive' },
+      },
+      include: { author: true },
+      orderBy: { createdAt: 'desc' },
+      take: 6,
+    }),
+  ]);
+  res.json({
+    users: users.map((u) => toPublicUserDTO(u)),
+    communities: communities.map((c) => ({ id: c.id, name: c.name, iconEmoji: c.iconEmoji, description: c.description })),
+    posts: posts.map((p) => ({
+      id: p.id,
+      caption: p.caption,
+      imageUrl: `/api/media/${p.mediaId}`,
+      authorUsername: p.author.usernameDisplay,
+    })),
+  });
+});
+
 // Mute / Restrict controls
 profileRouter.post('/:username/mute', async (req: AuthenticatedRequest, res) => {
   const target = await prisma.user.findUnique({ where: { usernameNormalized: req.params.username.trim().toLowerCase() } });
