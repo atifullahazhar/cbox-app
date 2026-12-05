@@ -188,7 +188,7 @@ postsRouter.post('/', uploadLimiter, upload.fields([{ name: 'image', maxCount: 1
       purpose: MediaPurpose.POST_IMAGE,
     });
 
-    const extraStoredList = [];
+    const extraStoredList: Array<Awaited<ReturnType<typeof processAndStoreImage>>> = [];
     for (const ef of uploadedFiles.slice(1)) {
       const es = await processAndStoreImage({
         buffer: ef.buffer,
