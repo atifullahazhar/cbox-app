@@ -494,22 +494,6 @@ export const ReportBugModal: React.FC<{
   return (
     <Modal open={open} onClose={onClose} title="Report a Bug" description="Help improve Chatterbox by reporting issues directly to the Developer." maxWidthClass="max-w-md">
       <form onSubmit={handleSubmit} className="space-y-3.5">
-                {(liveResults.users.length > 0 || liveResults.communities.length > 0) && (
-          <div className="space-y-2 pb-2 border-b border-cbox-border max-h-48 overflow-y-auto">
-            {liveResults.users.map((u) => (
-              <div key={u.id} className="px-2.5 py-1.5 rounded-xl bg-cbox-elevated/60 flex items-center justify-between text-xs">
-                <span className="font-bold text-cbox-text">{u.primaryNickname} <span className="text-cbox-muted font-normal">@{u.username}</span></span>
-                <span className="text-[10px] font-bold text-cbox-accent">User</span>
-              </div>
-            ))}
-            {liveResults.communities.map((c) => (
-              <button key={c.id} type="button" onClick={() => { onNavigate('communities'); onClose(); }} className="w-full px-2.5 py-1.5 rounded-xl bg-cbox-elevated/60 flex items-center justify-between text-xs text-left">
-                <span className="font-bold text-cbox-text">{c.iconEmoji} {c.name}</span>
-                <span className="text-[10px] font-bold text-cbox-violet">Community</span>
-              </button>
-            ))}
-          </div>
-        )}
         <div className="space-y-1">
           <label className="text-xs font-bold text-cbox-text">Bug Title</label>
           <input
@@ -1091,6 +1075,22 @@ export const CommandPaletteModal: React.FC<{
           placeholder="Search users, communities, posts, or commands..."
           className="w-full rounded-2xl bg-cbox-elevated border border-cbox-border px-3.5 py-2.5 text-xs text-cbox-text focus:outline-none focus:border-cbox-accent"
         />
+                {(liveResults.users.length > 0 || liveResults.communities.length > 0) && (
+          <div className="space-y-2 pb-2 border-b border-cbox-border max-h-48 overflow-y-auto">
+            {liveResults.users.map((u) => (
+              <div key={u.id} className="px-2.5 py-1.5 rounded-xl bg-cbox-elevated/60 flex items-center justify-between text-xs">
+                <span className="font-bold text-cbox-text">{u.primaryNickname} <span className="text-cbox-muted font-normal">@{u.username}</span></span>
+                <span className="text-[10px] font-bold text-cbox-accent">User</span>
+              </div>
+            ))}
+            {liveResults.communities.map((c) => (
+              <button key={c.id} type="button" onClick={() => { onNavigate('communities'); onClose(); }} className="w-full px-2.5 py-1.5 rounded-xl bg-cbox-elevated/60 flex items-center justify-between text-xs text-left">
+                <span className="font-bold text-cbox-text">{c.iconEmoji} {c.name}</span>
+                <span className="text-[10px] font-bold text-cbox-violet">Community</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="space-y-1">
           {filtered.map((c) => (
             <button
