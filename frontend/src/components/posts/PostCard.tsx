@@ -40,7 +40,7 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   // Likes & Comments state
   const [liked, setLiked] = useState(post.likedByMe);
-  const [saved, setSaved] = useState(Boolean(post.isSaved));
+  const [saved, setSaved] = useState(Boolean((post as any).isSaved));
   const [heartBurst, setHeartBurst] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [likeCount, setLikeCount] = useState(post.likeCount);
