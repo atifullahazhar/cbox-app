@@ -289,26 +289,26 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
               >
                 <Reply className="h-3.5 w-3.5" />
               </button>
-              {onStar && (
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); onStar(); }}
-                  title={message.isStarred ? 'Unstar message' : 'Star message'}
-                  className={`p-1 rounded-md hover:bg-cbox-elevated ${message.isStarred ? 'text-amber-400' : 'text-cbox-muted hover:text-amber-400'}`}
-                >
-                  <Star className={`h-3.5 w-3.5 ${message.isStarred ? 'fill-amber-400' : ''}`} />
-                </button>
-              )}
-              {onForward && !message.isViewOnce && (
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); onForward(); }}
-                  title="Forward message"
-                  className="p-1 rounded-md text-cbox-muted hover:text-cbox-accent hover:bg-cbox-elevated"
-                >
-                  <Forward className="h-3.5 w-3.5" />
-                </button>
-              )}
+            )}
+            {onStar && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onStar(); }}
+                title={message.isStarred ? 'Unstar message' : 'Star message'}
+                className={`p-1 rounded-md hover:bg-cbox-elevated ${message.isStarred ? 'text-amber-400' : 'text-cbox-muted hover:text-amber-400'}`}
+              >
+                <Star className={`h-3.5 w-3.5 ${message.isStarred ? 'fill-amber-400' : ''}`} />
+              </button>
+            )}
+            {onForward && !message.isViewOnce && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onForward(); }}
+                title="Forward message"
+                className="p-1 rounded-md text-cbox-muted hover:text-cbox-accent hover:bg-cbox-elevated"
+              >
+                <Forward className="h-3.5 w-3.5" />
+              </button>
             )}
             {isOwn && onEdit && !message.mediaKind && (
               <button
