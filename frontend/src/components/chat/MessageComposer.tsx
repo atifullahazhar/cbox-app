@@ -220,45 +220,47 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
       ) : (
         <form onSubmit={handleSubmit} className="flex items-end gap-2 p-3">
           {onSendMedia && (
-            <button
-              type="button"
-              disabled={disabled || offline || uploadingMedia}
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Send photo in chat"
-              className="h-10 w-10 shrink-0 rounded-xl border border-cbox-border bg-cbox-elevated text-cbox-muted hover:text-cbox-accent flex items-center justify-center disabled:opacity-40 transition"
-            >
-              <ImagePlus className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewOnce((v) => !v)}
-              title="Toggle 1x View-Once for next photo/video"
-              className={`px-2 py-1.5 rounded-xl border text-[11px] font-black flex items-center gap-0.5 transition shrink-0 ${
-                viewOnce
-                  ? 'bg-amber-400 text-slate-950 border-amber-400'
-                  : 'border-cbox-border bg-cbox-elevated/60 text-cbox-muted hover:text-cbox-text'
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" />1x
-            </button>
-            {onOpenSchedule && (
+            <>
               <button
                 type="button"
-                onClick={() => setQuickRepliesOpen((v) => !v)}
-                title="Quick Reply Snippets"
-                className="p-2 rounded-xl border border-cbox-border bg-cbox-elevated/60 text-cbox-muted hover:text-amber-400 transition shrink-0"
+                disabled={disabled || offline || uploadingMedia}
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Send photo in chat"
+                className="h-10 w-10 shrink-0 rounded-xl border border-cbox-border bg-cbox-elevated text-cbox-muted hover:text-cbox-accent flex items-center justify-center disabled:opacity-40 transition"
               >
-                <Zap className="h-4 w-4" />
+                <ImagePlus className="h-4 w-4" />
               </button>
               <button
                 type="button"
-                onClick={onOpenSchedule}
-                title="Schedule message"
-                className="p-2 rounded-xl border border-cbox-border bg-cbox-elevated/60 text-cbox-muted hover:text-cbox-accent transition shrink-0"
+                onClick={() => setViewOnce((v) => !v)}
+                title="Toggle 1x View-Once for next photo/video"
+                className={`px-2 py-1.5 rounded-xl border text-[11px] font-black flex items-center gap-0.5 transition shrink-0 ${
+                  viewOnce
+                    ? 'bg-amber-400 text-slate-950 border-amber-400'
+                    : 'border-cbox-border bg-cbox-elevated/60 text-cbox-muted hover:text-cbox-text'
+                }`}
               >
-                <Clock className="h-4 w-4" />
+                <Eye className="h-3.5 w-3.5" />1x
               </button>
-            )}
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setQuickRepliesOpen((v) => !v)}
+            title="Quick Reply Snippets"
+            className="h-10 w-9 shrink-0 rounded-xl border border-cbox-border bg-cbox-elevated/60 text-cbox-muted hover:text-amber-400 flex items-center justify-center transition"
+          >
+            <Zap className="h-4 w-4" />
+          </button>
+          {onOpenSchedule && (
+            <button
+              type="button"
+              onClick={onOpenSchedule}
+              title="Schedule message"
+              className="h-10 w-9 shrink-0 rounded-xl border border-cbox-border bg-cbox-elevated/60 text-cbox-muted hover:text-cbox-accent flex items-center justify-center transition"
+            >
+              <Clock className="h-4 w-4" />
+            </button>
           )}
 
           <textarea
