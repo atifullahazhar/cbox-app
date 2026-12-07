@@ -79,7 +79,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [postTab, setPostTab] = useState<'mine' | 'saved'>('mine');
-  const [postLayout, setPostLayout] = useState<'list' | 'grid'>('list');
+  const [postLayout, setPostLayout] = useState<'list' | 'grid'>('grid');
   const [savedPosts, setSavedPosts] = useState<PostItem[]>([]);
   const [qaOpen, setQaOpen] = useState(false);
   const [qaList, setQaList] = useState<AnonQuestionItem[]>([]);
@@ -430,7 +430,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       />
 
       {/* CB2.1 Story Highlights Shelf */}
-      <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-4 space-y-2.5">
+      <section className="rounded-3xl cb-bento-card px-4 py-3.5 space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-bold uppercase tracking-wider text-cbox-muted">Story Highlights</h2>
           <span className="text-[11px] text-cbox-muted">{highlights.length} saved</span>
@@ -517,7 +517,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </div>
           )
         ) : postLayout === 'grid' && ownPosts.length > 0 ? (
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 gap-2.5">
             {ownPosts.map((p) => (
               <div key={p.id} className="relative aspect-square rounded-2xl overflow-hidden border border-cbox-border bg-cbox-elevated">
                 <img src={p.imageUrl} alt={p.caption || 'Post'} loading="lazy" className="h-full w-full object-cover" />

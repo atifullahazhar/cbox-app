@@ -32,7 +32,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   if (isDeveloper) {
     items.push({
       id: 'developer',
-      label: 'Dev Ctrl',
+      label: 'Dev',
       icon: <Terminal className="h-5 w-5" />,
     });
   }
@@ -40,9 +40,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-cbox-surface/95 backdrop-blur-md border-t border-cbox-border pb-safe"
+      className="md:hidden fixed bottom-3 left-4 right-4 z-30 rounded-full cb-bento-card shadow-[0_12px_36px_rgba(15,23,42,0.14)] px-2 py-2"
     >
-      <div className="flex items-center justify-around px-1 pt-1.5">
+      <div className="flex items-center justify-around">
         {items.map((item) => {
           const isActive = active === item.id;
           return (
@@ -51,19 +51,24 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               type="button"
               onClick={() => onNavigate(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 min-w-[54px] py-1.5 px-2 rounded-xl text-[11px] font-medium transition ${
+              title={item.label}
+              className={`relative flex flex-col items-center justify-center gap-0.5 min-w-[48px] py-1 px-2 rounded-full transition ${
                 isActive ? 'text-cbox-accent' : 'text-cbox-muted hover:text-cbox-text'
               }`}
             >
               <span className="relative">
                 {item.icon}
                 {item.badge !== undefined && (
-                  <span className="absolute -top-1.5 -right-2.5 px-1.5 min-w-[18px] h-[18px] flex items-center justify-center text-[10px] font-bold rounded-full bg-cbox-accent text-slate-950">
+                  <span className="absolute -top-1.5 -right-2 px-1 min-w-[16px] h-4 flex items-center justify-center text-[9px] font-black rounded-full bg-cbox-accent text-white">
                     {item.badge}
                   </span>
                 )}
               </span>
-              <span className="truncate">{item.label}</span>
+              {isActive ? (
+                <span className="h-1.5 w-1.5 rounded-full bg-cbox-accent mt-0.5" />
+              ) : (
+                <span className="text-[10px] font-medium leading-none">{item.label}</span>
+              )}
             </button>
           );
         })}
