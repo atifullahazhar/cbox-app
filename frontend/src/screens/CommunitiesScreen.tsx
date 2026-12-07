@@ -14,7 +14,6 @@ import {
   Paperclip,
   Smile,
   ArrowLeft,
-  Shield,
   LogOut,
   Trash2,
   Globe,
@@ -41,8 +40,8 @@ import {
 } from 'lucide-react';
 import type {
   CommunityChannel,
-  CommunityMemberItem,
-  CommunityMessageItem,
+  CommunityMember,
+  CommunityMessage,
   CommunitySummary,
   SafeUser,
 } from '../types';
@@ -139,13 +138,13 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
   // Active Community State
   const [activeComm, setActiveComm] = useState<CommunitySummary | null>(null);
   const [channels, setChannels] = useState<CommunityChannel[]>([]);
-  const [members, setMembers] = useState<CommunityMemberItem[]>([]);
+  const [members, setMembers] = useState<CommunityMember[]>([]);
   const [activeChannel, setActiveChannel] = useState<CommunityChannel | null>(null);
-  const [messages, setMessages] = useState<CommunityMessageItem[]>([]);
+  const [messages, setMessages] = useState<CommunityMessage[]>([]);
   const [msgText, setMsgText] = useState('');
   const [sending, setSending] = useState(false);
-  const [replyTo, setReplyTo] = useState<CommunityMessageItem | null>(null);
-  const [pinnedMsg, setPinnedMsg] = useState<CommunityMessageItem | null>(null);
+  const [replyTo, setReplyTo] = useState<CommunityMessage | null>(null);
+  const [pinnedMsg, setPinnedMsg] = useState<CommunityMessage | null>(null);
 
   // Pro Composer Drawers
   const [plusOpen, setPlusOpen] = useState(false);
@@ -155,7 +154,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
   const [pollOpts, setPollOpts] = useState(['', '']);
   const [localVotes, setLocalVotes] = useState<Record<string, number>>({});
   const [revealedSpoilers, setRevealedSpoilers] = useState<Record<string, boolean>>({});
-  const [menuMsg, setMenuMsg] = useState<CommunityMessageItem | null>(null);
+  const [menuMsg, setMenuMsg] = useState<CommunityMessage | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Mobile Drawers & Info Modals
@@ -267,7 +266,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
     const socket = getSocket();
     if (!socket) return;
 
-    const onChanMsg = (msg: CommunityMessageItem) => {
+    const onChanMsg = (msg: CommunityMessage) => {
       if (activeChannel && msg.channelId === activeChannel.id) {
         setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
       }
@@ -298,7 +297,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
       const res = await apiFetch<{
         community: CommunitySummary & { countdownTitle?: string; countdownTarget?: string | null };
         channels: CommunityChannel[];
-        members: CommunityMemberItem[];
+        members: CommunityMember[];
       }>(`/api/communities/${c.id}`);
       setActiveComm({ ...c, myRole: res.community.myRole });
       setCountdownTitle(res.community.countdownTitle || '');
@@ -316,7 +315,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
 
   async function loadChannelMessages(commId: string, channelId: string) {
     try {
-      const res = await apiFetch<{ messages: CommunityMessageItem[] }>(
+      const res = await apiFetch<{ messages: CommunityMessage[] }>(
         `/api/communities/${commId}/channels/${channelId}/messages`
       );
       setMessages(res.messages);
@@ -381,7 +380,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
       ? `↩ @${replyTo.sender.username}: ${replyTo.content.slice(0, 48)}\n${textToSend.trim()}`
       : textToSend.trim();
     try {
-      const res = await apiFetch<{ message: CommunityMessageItem }>(
+      const res = await apiFetch<{ message: CommunityMessage }>(
         `/api/communities/${activeComm.id}/channels/${activeChannel.id}/messages`,
         { method: 'POST', body: JSON.stringify({ content: finalContent }) }
       );
@@ -417,7 +416,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
       const fd = new FormData();
       fd.append('file', file);
       if (msgText.trim()) fd.append('caption', msgText.trim());
-      const res = await apiFetch<{ message: CommunityMessageItem }>(
+      const res = await apiFetch<{ message: CommunityMessage }>(
         `/api/communities/${activeComm.id}/channels/${activeChannel.id}/messages`,
         { method: 'POST', body: fd }
       );
@@ -720,7 +719,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                     <Avatar src={m.user.avatarUrl} name={m.user.primaryNickname} size="sm" />
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-cbox-text truncate">{m.user.primaryNickname}</p>
-                      <RankBadges userRole={m.user.role} groupRole={m.role} isVerified={m.user.isVerified} />
+                      <RankBadges userRole={m.user.role} groupRank={m.role} isVerified={m.user.isVerified} />
                     </div>
                   </button>
                   {activeComm.myRole === 'OWNER' && m.role !== 'OWNER' && (
@@ -1050,9 +1049,9 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                         isOwn ? 'cb-cobalt-bubble' : 'cb-incoming-bubble text-cbox-text'
                       }`}
                     >
-                      {m.imageUrl && (
-                        <a href={m.imageUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="block mb-1.5">
-                          <img src={m.imageUrl} alt="Shared" loading="lazy" className="rounded-2xl max-h-60 w-auto object-cover" />
+                      {m.mediaUrl && (
+                        <a href={m.mediaUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="block mb-1.5">
+                          <img src={m.mediaUrl} alt="Shared" loading="lazy" className="rounded-2xl max-h-60 w-auto object-cover" />
                         </a>
                       )}
 
