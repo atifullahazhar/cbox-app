@@ -1,5 +1,6 @@
 import { isStickerMessage, isCustomStickerMessage } from '../ui/RankBadge';
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   RotateCcw,
   Clock,
@@ -564,23 +565,22 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
           )}
         </div>
 
-        {/* VisionOS 2-Tier Translucent Context Menu (opens cleanly on tap/click) */}
-        {showActions && !isDeleted && message.deliveryState !== 'SENDING' && message.deliveryState !== 'FAILED' && (
-          <>
-            <div
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowActions(false);
-              }}
-              className="fixed inset-0 z-40 bg-slate-950/15 backdrop-blur-[2px]"
-            />
+        {/* VisionOS 2-Tier Compact Context Menu rendered via Portal to document.body (zero z-index/transform clipping) */}
+        {showActions && !isDeleted && message.deliveryState !== 'SENDING' && message.deliveryState !== 'FAILED' && typeof document !== 'undefined' && createPortal(
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowActions(false);
+            }}
+            className="fixed inset-0 z-[9999] bg-slate-950/25 backdrop-blur-[4px] flex items-center justify-center p-4"
+          >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[264px] space-y-2.5 cb-pop-in"
+              className="w-[216px] space-y-2 cb-pop-in"
             >
-              {/* Tier 1: Quick Reactions Glass Pill */}
+              {/* Tier 1: Compact Quick Reactions Glass Pill */}
               {onReact && (
-                <div className="flex items-center justify-between px-3 py-2 rounded-full cb-apple-glass-card shadow-2xl">
+                <div className="flex items-center justify-between px-2 py-1.5 rounded-full cb-apple-glass-card shadow-2xl">
                   {QUICK_EMOJIS.map((emoji) => (
                     <button
                       key={emoji}
@@ -589,7 +589,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                         onReact(emoji);
                         setShowActions(false);
                       }}
-                      className="h-9 w-9 rounded-full hover:bg-cbox-elevated/80 flex items-center justify-center text-xl transition-transform hover:scale-125 active:scale-95"
+                      className="h-7 w-7 rounded-full hover:bg-cbox-elevated/80 flex items-center justify-center text-base transition-transform hover:scale-125 active:scale-95"
                     >
                       {emoji}
                     </button>
@@ -597,15 +597,8 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                 </div>
               )}
 
-              {/* Message Preview Snippet */}
-              {message.content && !poll && (
-                <div className="px-3.5 py-2 rounded-2xl cb-apple-glass-card text-xs text-cbox-muted line-clamp-2 text-center shadow-lg">
-                  {message.content}
-                </div>
-              )}
-
-              {/* Tier 2: Labeled Translucent Glass Action Sheet */}
-              <div className="rounded-3xl cb-apple-glass-card shadow-2xl overflow-hidden divide-y divide-cbox-border/45 text-[13px] font-semibold text-cbox-text">
+              {/* Tier 2: Compact Labeled Translucent Glass Action Sheet */}
+              <div className="rounded-2xl cb-apple-glass-card shadow-2xl overflow-hidden divide-y divide-cbox-border/45 text-xs font-semibold text-cbox-text">
                 {onReply && (
                   <button
                     type="button"
@@ -613,11 +606,11 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                       onReply();
                       setShowActions(false);
                     }}
-                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                    className="w-full px-3.5 py-2 flex items-center justify-between hover:bg-cbox-surface/65 transition"
                   >
                     <span>Reply</span>
-                    <span className="h-7 w-7 rounded-full bg-sky-500/15 text-sky-500 flex items-center justify-center">
-                      <Reply className="h-3.5 w-3.5" />
+                    <span className="h-6 w-6 rounded-full bg-sky-500/15 text-sky-500 flex items-center justify-center">
+                      <Reply className="h-3 w-3" />
                     </span>
                   </button>
                 )}
@@ -631,13 +624,13 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                       window.setTimeout(() => {
                         setCopied(false);
                         setShowActions(false);
-                      }, 550);
+                      }, 450);
                     }}
-                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                    className="w-full px-3.5 py-2 flex items-center justify-between hover:bg-cbox-surface/65 transition"
                   >
-                    <span>{copied ? 'Copied!' : 'Copy Text'}</span>
-                    <span className="h-7 w-7 rounded-full bg-slate-500/15 text-cbox-muted flex items-center justify-center">
-                      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                    <span>{copied ? 'Copied!' : 'Copy'}</span>
+                    <span className="h-6 w-6 rounded-full bg-slate-500/15 text-cbox-muted flex items-center justify-center">
+                      {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
                     </span>
                   </button>
                 )}
@@ -649,11 +642,11 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                       onStar();
                       setShowActions(false);
                     }}
-                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                    className="w-full px-3.5 py-2 flex items-center justify-between hover:bg-cbox-surface/65 transition"
                   >
-                    <span>{message.isStarred ? 'Unstar Message' : 'Star Message'}</span>
-                    <span className="h-7 w-7 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center">
-                      <Star className={`h-3.5 w-3.5 ${message.isStarred ? 'fill-amber-400' : ''}`} />
+                    <span>{message.isStarred ? 'Unstar' : 'Star'}</span>
+                    <span className="h-6 w-6 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center">
+                      <Star className={`h-3 w-3 ${message.isStarred ? 'fill-amber-400' : ''}`} />
                     </span>
                   </button>
                 )}
@@ -665,11 +658,11 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                       onPin();
                       setShowActions(false);
                     }}
-                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                    className="w-full px-3.5 py-2 flex items-center justify-between hover:bg-cbox-surface/65 transition"
                   >
-                    <span>Pin to Top</span>
-                    <span className="h-7 w-7 rounded-full bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
-                      <Pin className="h-3.5 w-3.5" />
+                    <span>Pin</span>
+                    <span className="h-6 w-6 rounded-full bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
+                      <Pin className="h-3 w-3" />
                     </span>
                   </button>
                 )}
@@ -681,11 +674,11 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                       onForward();
                       setShowActions(false);
                     }}
-                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                    className="w-full px-3.5 py-2 flex items-center justify-between hover:bg-cbox-surface/65 transition"
                   >
                     <span>Forward</span>
-                    <span className="h-7 w-7 rounded-full bg-cbox-accent/15 text-cbox-accent flex items-center justify-center">
-                      <Forward className="h-3.5 w-3.5" />
+                    <span className="h-6 w-6 rounded-full bg-cbox-accent/15 text-cbox-accent flex items-center justify-center">
+                      <Forward className="h-3 w-3" />
                     </span>
                   </button>
                 )}
@@ -698,11 +691,11 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                       setEditing(true);
                       setShowActions(false);
                     }}
-                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                    className="w-full px-3.5 py-2 flex items-center justify-between hover:bg-cbox-surface/65 transition"
                   >
-                    <span>Edit Message</span>
-                    <span className="h-7 w-7 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
-                      <Pencil className="h-3.5 w-3.5" />
+                    <span>Edit</span>
+                    <span className="h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+                      <Pencil className="h-3 w-3" />
                     </span>
                   </button>
                 )}
@@ -714,17 +707,18 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                       onDelete();
                       setShowActions(false);
                     }}
-                    className="w-full px-4 py-3 flex items-center justify-between text-cbox-danger hover:bg-cbox-danger/10 transition"
+                    className="w-full px-3.5 py-2 flex items-center justify-between text-cbox-danger hover:bg-cbox-danger/10 transition"
                   >
-                    <span>Delete Message</span>
-                    <span className="h-7 w-7 rounded-full bg-cbox-danger/15 text-cbox-danger flex items-center justify-center">
-                      <Trash2 className="h-3.5 w-3.5" />
+                    <span>Delete</span>
+                    <span className="h-6 w-6 rounded-full bg-cbox-danger/15 text-cbox-danger flex items-center justify-center">
+                      <Trash2 className="h-3 w-3" />
                     </span>
                   </button>
                 )}
               </div>
             </div>
-          </>
+          </div>,
+          document.body
         )}
       </div>
 
