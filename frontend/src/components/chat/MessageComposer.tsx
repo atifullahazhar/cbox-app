@@ -139,7 +139,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   }
 
   return (
-    <div className="border-t border-cbox-border bg-cbox-surface shrink-0">
+    <div className="mx-2 mb-2 rounded-3xl cb-bento-card shrink-0 overflow-hidden">
       {/* Reply-to preview strip */}
       {quickRepliesOpen && (
         <div className="flex items-center gap-1.5 px-3 py-2 overflow-x-auto border-b border-cbox-border bg-cbox-elevated/60">

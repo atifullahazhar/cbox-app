@@ -431,10 +431,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
       {/* CB2.1 Story Highlights Shelf */}
       <section className="rounded-3xl cb-bento-card px-4 py-3.5 space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-cbox-muted">Story Highlights</h2>
-          <span className="text-[11px] text-cbox-muted">{highlights.length} saved</span>
-        </div>
+
         <div className="flex items-center gap-3.5 overflow-x-auto pb-1">
           <button
             type="button"
