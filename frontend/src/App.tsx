@@ -52,7 +52,6 @@ export const App: React.FC = () => {
   const [stats, setStats] = useState<ProfileStats>({ postCount: 0, friendCount: 0 });
   const [booting, setBooting] = useState(true);
   const [activeNav, setActiveNav] = useState<NavSection>('profile');
-  const [mobileChatActive, setMobileChatActive] = useState(false);
   const [chatBadgeCount, setChatBadgeCount] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [installModalOpen, setInstallModalOpen] = useState(false);
@@ -375,7 +374,6 @@ export const App: React.FC = () => {
             unreadNotifications={notifications.filter((n) => !n.isRead).length}
             onOpenNotifications={() => setNotifOpen(true)}
             onOpenCommandPalette={() => setCmdOpen(true)}
-            hideMobileChrome={activeNav === 'chat' && mobileChatActive}
             onToggleQuickTheme={async () => {
               const nextKey = activeThemeKey === 'midnight-glass' ? 'crystal-glass' : 'midnight-glass';
               localStorage.setItem('chatterbox_theme_key', nextKey);
@@ -419,7 +417,6 @@ export const App: React.FC = () => {
                 currentUser={user}
                 isOnline={isOnline}
                 onBadgeCountChange={setChatBadgeCount}
-                onActiveConversationChange={setMobileChatActive}
                 onStartCall={(friend, kind) =>
                   setActiveCall({
                     peerUserId: friend.id,

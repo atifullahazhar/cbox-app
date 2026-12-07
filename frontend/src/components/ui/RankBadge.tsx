@@ -72,7 +72,7 @@ export const RankBadges: React.FC<{
 
 // ===================== CHAT WALLPAPERS (1:1 & GROUP) =====================
 export const CHAT_WALLPAPERS: Array<{ id: string; name: string; className: string; preview: string }> = [
-  { id: 'default', name: 'Crystal Glass', className: 'bg-cbox-surface/45 backdrop-blur-sm', preview: 'linear-gradient(135deg,#1e293b,#0f172a)' },
+  { id: 'default', name: 'Crystal Glass', className: 'cb-chat-glass-canvas', preview: 'linear-gradient(135deg,#e0f2fe,#ede9fe)' },
   { id: 'sakura-glow', name: 'Sakura Glow', className: 'bg-gradient-to-br from-pink-500/15 via-rose-400/10 to-fuchsia-500/15', preview: 'linear-gradient(135deg,#ec4899,#f472b6)' },
   { id: 'cyber-grid', name: 'Cyber Pulse', className: 'bg-gradient-to-br from-cyan-500/15 via-indigo-900/25 to-fuchsia-600/20', preview: 'linear-gradient(135deg,#06b6d4,#a855f7)' },
   { id: 'aurora-night', name: 'Aurora Night', className: 'bg-gradient-to-br from-emerald-500/15 via-teal-900/25 to-indigo-600/20', preview: 'linear-gradient(135deg,#10b981,#6366f1)' },

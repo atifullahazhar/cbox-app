@@ -20,6 +20,9 @@ import {
   Images,
   Pin,
   X,
+  MoreVertical,
+  Palette,
+  User,
 } from 'lucide-react';
 import type {
   ChatMessage,
@@ -111,6 +114,9 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const [schedText, setSchedText] = useState('');
   const [schedTime, setSchedTime] = useState('');
   const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const [chatInfoOpen, setChatInfoOpen] = useState(false);
+  const [unreadDividerCount, setUnreadDividerCount] = useState(0);
+  const [scrolledUnread, setScrolledUnread] = useState(0);
   const [chatFolder, setChatFolder] = useState<'all' | 'unread' | 'streaks'>('all');
   const [pinnedMessageId, setPinnedMessageId] = useState<string | null>(null);
   const [mediaGalleryOpen, setMediaGalleryOpen] = useState(false);
@@ -150,6 +156,11 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   }, []);
 
   useEffect(() => {
+    document.documentElement.setAttribute('data-chat-fullscreen', activeFriend ? 'true' : 'false');
+    return () => document.documentElement.setAttribute('data-chat-fullscreen', 'false');
+  }, [activeFriend]);
+
+  useEffect(() => {
     syncTotalBadge(friends, receivedRequests);
   }, [friends, receivedRequests]);
 
@@ -175,6 +186,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
       if (isActive && msg.senderId !== currentUser.id) {
         markConversationRead(msg.conversationId);
         setFriendTyping(false);
+        if (showScrollBtn) setScrolledUnread((c) => c + 1);
       }
       setFriends((prev) =>
         prev.map((item) =>
@@ -271,6 +283,9 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
 
   async function openConversation(item: FriendListItem) {
     setActiveFriend(item);
+    setChatInfoOpen(false);
+    setUnreadDividerCount(item.unreadCount || 0);
+    setScrolledUnread(0);
     setDisappearSeconds(item.disappearAfterSeconds || 0);
     setFriendTyping(false);
     setReplyTo(null);
@@ -375,6 +390,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
     const fd = new FormData();
     fd.append('file', file);
     if (caption) fd.append('caption', caption);
+    if (isViewOnce) fd.append('isViewOnce', 'true');
     if (replyTo) fd.append('replyToId', replyTo.id);
     setReplyTo(null);
     try {
@@ -525,41 +541,68 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   }
 
   const conversationPanel = activeFriend ? (
-    <section className="flex flex-col h-[calc(100dvh-10.5rem)] md:h-[calc(100dvh-4.5rem)] rounded-2xl border border-cbox-border bg-cbox-surface/95 backdrop-blur-md overflow-hidden shadow-soft animate-fade-slide">
-      <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-cbox-border bg-cbox-surface shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+    <section className="flex flex-col h-[100dvh] md:h-[calc(100dvh-4.5rem)] rounded-none md:rounded-3xl border-0 md:border border-cbox-border/80 cb-bento-card overflow-hidden shadow-soft animate-fade-slide">
+      {/* Sleek 3-Button Apple Glass Chat Header */}
+      <header className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 pt-safe border-b border-cbox-border/60 bg-cbox-surface/80 backdrop-blur-xl shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => {
               setActiveFriend(null);
               setActiveConversationId(null);
+              setChatInfoOpen(false);
             }}
-            className="lg:hidden p-2 rounded-xl hover:bg-cbox-elevated text-cbox-muted"
+            aria-label="Back to chats"
+            className="lg:hidden p-2 -ml-1 rounded-full hover:bg-cbox-elevated text-cbox-text transition"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
           <button
             type="button"
-            onClick={() => setProfileUsername(activeFriend.friend.username)}
-            className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-90"
+            onClick={() => setChatInfoOpen(true)}
+            className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-90 transition"
           >
-            <Avatar src={activeFriend.friend.avatarUrl} name={activeFriend.friend.primaryNickname} size="md" online={activeFriend.online} />
+            <Avatar
+              src={activeFriend.friend.avatarUrl}
+              name={customNicknames[activeFriend.friend.id] || activeFriend.friend.primaryNickname}
+              size="md"
+              online={activeFriend.online}
+            />
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap"><h2 className="text-sm font-semibold text-cbox-text truncate">{activeFriend.friend.primaryNickname}</h2><RankBadges userRole={activeFriend.friend.role} isVerified={activeFriend.friend.isVerified} /></div>
-              <p className="text-xs text-cbox-muted truncate">
-                {friendTyping ? <span className="text-cbox-accent font-medium">typing…</span> : `@${activeFriend.friend.username}`}
-              </p>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h2 className="text-[15px] font-bold text-cbox-text truncate leading-tight">
+                  {customNicknames[activeFriend.friend.id] || activeFriend.friend.primaryNickname}
+                </h2>
+                <RankBadges userRole={activeFriend.friend.role} isVerified={activeFriend.friend.isVerified} />
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] text-cbox-muted truncate mt-0.5">
+                {friendTyping ? (
+                  <span className="text-cbox-accent font-semibold">typing…</span>
+                ) : activeFriend.online ? (
+                  <span className="inline-flex items-center gap-1 text-emerald-500 font-semibold">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    Online
+                  </span>
+                ) : (
+                  <span>@{activeFriend.friend.username}</span>
+                )}
+                {activeFriend.friend.customStatusText && !friendTyping && (
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-cbox-elevated/90 border border-cbox-border/60 text-[10px] font-medium text-cbox-text truncate max-w-[130px]">
+                    {activeFriend.friend.customStatusEmoji || '✨'} {activeFriend.friend.customStatusText}
+                  </span>
+                )}
+              </div>
             </div>
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {/* Phase 4 WebRTC Voice & Video Call Buttons */}
+        {/* Clean 3-Button Action Cluster */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => onStartCall(activeFriend.friend, 'audio')}
             title="Voice Call"
-            className="p-2 rounded-xl bg-cbox-elevated border border-cbox-border text-cbox-accent hover:bg-cbox-accent/15 transition"
+            className="h-9 w-9 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-accent hover:bg-cbox-accent/15 flex items-center justify-center transition"
           >
             <Phone className="h-4 w-4" />
           </button>
@@ -567,109 +610,53 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             type="button"
             onClick={() => onStartCall(activeFriend.friend, 'video')}
             title="Video Call"
-            className="p-2 rounded-xl bg-cbox-elevated border border-cbox-border text-cbox-violet hover:bg-cbox-violet/15 transition"
+            className="h-9 w-9 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-violet hover:bg-cbox-violet/15 flex items-center justify-center transition"
           >
             <Video className="h-4 w-4" />
           </button>
-
           <button
             type="button"
-            onClick={async () => {
-              if (!activeConversationId) return;
-              setMediaGalleryOpen(true);
-              try {
-                const r = await apiFetch<{ media: Array<{ id: string; url: string; kind: string; caption: string }>; links: Array<{ id: string; url: string }> }>(`/api/chat/conversations/${activeConversationId}/media-gallery`);
-                setGalleryData(r);
-              } catch {}
-            }}
-            title="Shared Media & Links Gallery"
-            className="p-2 rounded-xl bg-cbox-elevated border border-cbox-border text-cbox-accent hover:bg-cbox-accent/15 transition"
+            onClick={() => setChatInfoOpen(true)}
+            title="Chat Info & Settings"
+            aria-label="Chat Info & Settings"
+            className="h-9 w-9 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-text hover:bg-cbox-elevated flex items-center justify-center transition"
           >
-            <Images className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const lines = messages.map((m) => `[${new Date(m.createdAt).toLocaleString()}] ${m.senderId === currentUser.id ? 'You' : activeFriend.friend.primaryNickname}: ${m.content || (m.mediaKind || '')}`);
-              const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-              const a = document.createElement('a');
-              a.href = URL.createObjectURL(blob);
-              a.download = `chatterbox-${activeFriend.friend.username}-chat.txt`;
-              a.click();
-              onNotify('Chat exported as .txt!', 'success');
-            }}
-            title="Export Chat (.txt)"
-            className="p-2 rounded-xl bg-cbox-elevated border border-cbox-border text-cbox-muted hover:text-cbox-accent transition"
-          >
-            <Download className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              setStarredModalOpen(true);
-              try {
-                const r = await apiFetch<{ messages: ChatMessage[] }>('/api/chat/starred');
-                setStarredMsgs(r.messages || []);
-              } catch {}
-            }}
-            title="Starred Messages"
-            className="p-2 rounded-xl bg-cbox-elevated border border-cbox-border text-amber-400 hover:bg-amber-500/15 transition"
-          >
-            <Star className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setInChatSearchOpen((v) => !v);
-              setInChatSearch('');
-            }}
-            title="Search in chat"
-            className={`p-2 rounded-xl border transition ${inChatSearchOpen ? 'bg-cbox-accent/15 border-cbox-accent text-cbox-accent' : 'bg-cbox-elevated border-cbox-border text-cbox-muted hover:text-cbox-text'}`}
-          >
-            <Search className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" onClick={() => setWallpaperOpen(true)} title="Chat Wallpaper" className="px-2 py-1.5 rounded-xl bg-cbox-elevated border border-cbox-border text-[11px] font-semibold text-cbox-accent">BG</button>
-          <label className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-cbox-elevated border border-cbox-border text-[11px] text-cbox-muted">
-            <Timer className="h-3.5 w-3.5 text-cbox-violet" />
-            <select
-              aria-label="Disappearing messages timer"
-              value={disappearSeconds}
-              onChange={(e) => handleSetDisappear(Number(e.target.value))}
-              className="bg-transparent text-cbox-text font-medium focus:outline-none"
-            >
-              <option value={0}>Off</option>
-              <option value={300}>5m</option>
-              <option value={3600}>1h</option>
-              <option value={86400}>24h</option>
-            </select>
-          </label>
-
-          <button
-            type="button"
-            onClick={handleToggleVaultForActive}
-            title={activeFriend.hiddenInVault ? 'Unhide from Secret Vault' : 'Hide in Secret Vault'}
-            className={`p-2 rounded-xl border transition ${
-              activeFriend.hiddenInVault ? 'border-cbox-violet bg-cbox-violet/15 text-cbox-violet' : 'border-cbox-border text-cbox-muted'
-            }`}
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setBlockTarget(activeFriend.friend)}
-            title="Block user"
-            className="p-2 rounded-xl text-cbox-danger hover:bg-cbox-danger/10 border border-cbox-danger/25"
-          >
-            <Ban className="h-3.5 w-3.5" />
+            <MoreVertical className="h-4 w-4" />
           </button>
         </div>
       </header>
+
+      {/* Optional In-Chat Search Strip */}
+      {inChatSearchOpen && (
+        <div className="px-3 py-2 border-b border-cbox-border/60 bg-cbox-surface/85 backdrop-blur-md flex items-center gap-2 shrink-0">
+          <Search className="h-3.5 w-3.5 text-cbox-muted shrink-0" />
+          <input
+            type="text"
+            value={inChatSearch}
+            onChange={(e) => setInChatSearch(e.target.value)}
+            placeholder="Search messages in this chat…"
+            autoFocus
+            className="flex-1 bg-transparent text-xs text-cbox-text focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setInChatSearch('');
+              setInChatSearchOpen(false);
+            }}
+            className="p-1 rounded-full text-cbox-muted hover:text-cbox-text"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Floating Frosted Pinned Message Pill */}
       {pinnedMessageId && (() => {
         const pm = messages.find((x) => x.id === pinnedMessageId);
         if (!pm) return null;
         return (
-          <div className="mx-3 mt-2 px-3.5 py-2 rounded-2xl cb-bento-card flex items-center justify-between gap-2 text-xs shadow-sm">
+          <div className="mx-3 mt-2 px-3.5 py-2 rounded-2xl cb-bento-card flex items-center justify-between gap-2 text-xs shadow-sm shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <Pin className="h-3.5 w-3.5 text-cbox-accent shrink-0" />
               <span className="font-bold text-cbox-accent shrink-0">Pinned:</span>
@@ -683,7 +670,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                   await apiFetch(`/api/chat/conversations/${activeConversationId}/pin`, { method: 'PATCH', body: JSON.stringify({ messageId: null }) }).catch(() => {});
                 }
               }}
-              className="p-1 rounded-lg text-cbox-muted hover:text-cbox-text"
+              className="p-1 rounded-full text-cbox-muted hover:text-cbox-text"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -691,37 +678,171 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         );
       })()}
 
+      {/* Message Canvas with Subtle Glass Mesh / Custom Wallpaper */}
       <div
         onScroll={(e) => {
           const el = e.currentTarget;
-          setShowScrollBtn(el.scrollHeight - el.scrollTop - el.clientHeight > 180);
+          const farUp = el.scrollHeight - el.scrollTop - el.clientHeight > 180;
+          setShowScrollBtn(farUp);
+          if (!farUp) setScrolledUnread(0);
         }}
-        className={`relative flex-1 overflow-y-auto px-4 py-3 space-y-2.5 ${getWallpaperClass(chatWallpaper)}`} 
+        className={`relative flex-1 overflow-y-auto px-3 sm:px-4 py-3 ${getWallpaperClass(chatWallpaper)}`}
       >
-        {inChatSearchOpen && (
-          <div className="mb-2 flex items-center gap-2">
-            <input
-              type="text"
-              value={inChatSearch}
-              onChange={(e) => setInChatSearch(e.target.value)}
-              placeholder="Search messages in this chat..."
-              autoFocus
-              className="flex-1 rounded-xl bg-cbox-surface border border-cbox-border px-3 py-1.5 text-xs text-cbox-text"
-            />
-            {inChatSearch && (
-              <button type="button" onClick={() => setInChatSearch('')} className="text-xs text-cbox-muted px-2">Clear</button>
-            )}
-          </div>
-        )}
         {loadingMessages ? (
           <LoadingSkeleton rows={4} />
         ) : messages.length === 0 ? (
           <EmptyState
             icon={<MessageCircle className="h-6 w-6" />}
-            title={`Start chatting with ${activeFriend.friend.primaryNickname}`}
-            description="Send text, photos, voice notes, or tap the phone/video icon to call."
+            title={`Start chatting with ${customNicknames[activeFriend.friend.id] || activeFriend.friend.primaryNickname}`}
+            description="Send messages, voice notes, live polls, ||spoilers||, or tap the call icons above."
           />
         ) : (
+          (() => {
+            const visibleMsgs = inChatSearch.trim()
+              ? messages.filter((m) => m.content.toLowerCase().includes(inChatSearch.trim().toLowerCase()))
+              : messages;
+            const unreadStartIdx =
+              unreadDividerCount > 0 && visibleMsgs.length >= unreadDividerCount
+                ? visibleMsgs.length - unreadDividerCount
+                : -1;
+
+            return visibleMsgs.map((m, idx, arr) => {
+              const currTime = new Date(m.createdAt).getTime();
+              const dayStr = new Date(m.createdAt).toDateString();
+              const prev = idx > 0 ? arr[idx - 1] : null;
+              const next = idx < arr.length - 1 ? arr[idx + 1] : null;
+              const prevDayStr = prev ? new Date(prev.createdAt).toDateString() : null;
+              const nextDayStr = next ? new Date(next.createdAt).toDateString() : null;
+
+              const sameAsPrev =
+                Boolean(prev) &&
+                prev!.senderId === m.senderId &&
+                !prev!.deletedAt &&
+                !m.deletedAt &&
+                dayStr === prevDayStr &&
+                Math.abs(currTime - new Date(prev!.createdAt).getTime()) < 180000;
+
+              const sameAsNext =
+                Boolean(next) &&
+                next!.senderId === m.senderId &&
+                !next!.deletedAt &&
+                !m.deletedAt &&
+                dayStr === nextDayStr &&
+                Math.abs(new Date(next!.createdAt).getTime() - currTime) < 180000;
+
+              const todayStr = new Date().toDateString();
+              const yestStr = new Date(Date.now() - 86400000).toDateString();
+              const dayLabel =
+                dayStr === todayStr
+                  ? 'Today'
+                  : dayStr === yestStr
+                    ? 'Yesterday'
+                    : new Date(m.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+              return (
+                <React.Fragment key={m.id}>
+                  {dayStr !== prevDayStr && (
+                    <div className="flex justify-center my-3">
+                      <span className="px-3 py-0.5 rounded-full cb-bento-card text-[10px] font-bold text-cbox-muted shadow-sm">
+                        {dayLabel}
+                      </span>
+                    </div>
+                  )}
+                  {idx === unreadStartIdx && (
+                    <div className="flex items-center gap-2 my-3">
+                      <div className="flex-1 h-px bg-cbox-accent/35" />
+                      <span className="px-3 py-0.5 rounded-full bg-cbox-accent/15 border border-cbox-accent/30 text-[10px] font-bold text-cbox-accent">
+                        {unreadDividerCount} Unread {unreadDividerCount === 1 ? 'Message' : 'Messages'}
+                      </span>
+                      <div className="flex-1 h-px bg-cbox-accent/35" />
+                    </div>
+                  )}
+                  <ChatBubble
+                    message={m}
+                    isOwn={m.senderId === currentUser.id}
+                    currentUserId={currentUser.id}
+                    friendName={customNicknames[activeFriend.friend.id] || activeFriend.friend.primaryNickname}
+                    isFirstInGroup={!sameAsPrev}
+                    isLastInGroup={!sameAsNext}
+                    onRetry={m.deliveryState === 'FAILED' ? () => sendMessage(m.content, m.id) : undefined}
+                    onReply={() => setReplyTo(m)}
+                    onReact={(emoji) => handleReact(m.id, emoji)}
+                    onEdit={m.senderId === currentUser.id ? (txt) => handleEditMessage(m.id, txt) : undefined}
+                    onDelete={m.senderId === currentUser.id ? () => handleDeleteMessage(m.id) : undefined}
+                    onStar={async () => {
+                      try {
+                        const r = await apiFetch<{ isStarred: boolean }>(`/api/chat/messages/${m.id}/star`, { method: 'POST' });
+                        setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, isStarred: r.isStarred } : x)));
+                        onNotify(r.isStarred ? 'Message starred ⭐' : 'Removed from starred', 'info');
+                      } catch {}
+                    }}
+                    onForward={() => setForwardMsg(m)}
+                    onPin={async () => {
+                      if (!activeConversationId) return;
+                      const nextId = pinnedMessageId === m.id ? null : m.id;
+                      setPinnedMessageId(nextId);
+                      await apiFetch(`/api/chat/conversations/${activeConversationId}/pin`, { method: 'PATCH', body: JSON.stringify({ messageId: nextId }) }).catch(() => {});
+                      onNotify(nextId ? 'Message pinned to top! 📌' : 'Message unpinned.', 'info');
+                    }}
+                    onOpenViewOnce={async () => {
+                      try {
+                        const r = await apiFetch<{ mediaUrl: string | null; mediaKind: string }>(`/api/chat/messages/${m.id}/view-once`, { method: 'POST' });
+                        if (r.mediaUrl) {
+                          setViewOncePopup({ url: r.mediaUrl, kind: r.mediaKind || 'IMAGE' });
+                        }
+                        if (m.senderId !== currentUser.id) {
+                          setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, viewedAt: new Date().toISOString(), mediaUrl: null } : x)));
+                        }
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'View-once media already expired.', 'error');
+                      }
+                    }}
+                  />
+                </React.Fragment>
+              );
+            });
+          })()
+        )}
+        <div ref={messagesEndRef} />
+        {showScrollBtn && (
+          <button
+            type="button"
+            onClick={() => {
+              messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+              setScrolledUnread(0);
+            }}
+            className="sticky bottom-3 left-full -translate-x-2 z-20 inline-flex items-center gap-1.5 px-3 h-9 rounded-full cb-bento-card text-cbox-accent shadow-lg hover:scale-105 transition font-bold text-xs"
+            title="Jump to latest"
+          >
+            {scrolledUnread > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full cb-cobalt-bubble text-[10px] leading-none">
+                {scrolledUnread}
+              </span>
+            )}
+            <ChevronDown className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      <MessageComposer
+        offline={!isOnline}
+        replyTo={replyTo}
+        replyAuthorName={replyTo ? (replyTo.senderId === currentUser.id ? 'yourself' : customNicknames[activeFriend.friend.id] || activeFriend.friend.primaryNickname) : undefined}
+        onCancelReply={() => setReplyTo(null)}
+        onTypingChange={handleTypingChange}
+        onSend={(txt) => sendMessage(txt)}
+        onSendMedia={handleSendMedia}
+        onOpenSchedule={async () => {
+          if (!activeConversationId) return;
+          setScheduleModalOpen(true);
+          try {
+            const r = await apiFetch<{ scheduled: ScheduledMessageItem[] }>(`/api/chat/conversations/${activeConversationId}/scheduled`);
+            setScheduledList(r.scheduled || []);
+          } catch {}
+        }}
+      />
+    </section>
+  ) : (
           (inChatSearch.trim()
             ? messages.filter((m) => m.content.toLowerCase().includes(inChatSearch.trim().toLowerCase()))
             : messages
@@ -1085,6 +1206,160 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
           ))}
         </div>
       )}
+
+      <Modal open={chatInfoOpen && Boolean(activeFriend)} onClose={() => setChatInfoOpen(false)} title="Chat Info & Settings" maxWidthClass="max-w-md">
+        {activeFriend && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 p-3 rounded-2xl bg-cbox-elevated/60 border border-cbox-border/70">
+              <Avatar src={activeFriend.friend.avatarUrl} name={activeFriend.friend.primaryNickname} size="lg" online={activeFriend.online} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <p className="text-sm font-bold text-cbox-text truncate">{customNicknames[activeFriend.friend.id] || activeFriend.friend.primaryNickname}</p>
+                  <RankBadges userRole={activeFriend.friend.role} isVerified={activeFriend.friend.isVerified} />
+                </div>
+                <p className="text-xs text-cbox-muted">@{activeFriend.friend.username}</p>
+                {activeFriend.friend.customStatusText && (
+                  <p className="text-[11px] text-cbox-accent mt-0.5 truncate">
+                    {activeFriend.friend.customStatusEmoji || '✨'} {activeFriend.friend.customStatusText}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setChatInfoOpen(false);
+                  setProfileUsername(activeFriend.friend.username);
+                }}
+                className="px-3 py-1.5 rounded-full bg-cbox-accent/15 text-cbox-accent text-xs font-bold flex items-center gap-1 shrink-0"
+              >
+                <User className="h-3.5 w-3.5" /> Profile
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-cbox-muted">Custom Nickname</label>
+              <input
+                type="text"
+                maxLength={32}
+                value={customNicknames[activeFriend.friend.id] || ''}
+                onChange={(e) => {
+                  const next = { ...customNicknames, [activeFriend.friend.id]: e.target.value };
+                  setCustomNicknames(next);
+                  localStorage.setItem('cbox_custom_nicknames', JSON.stringify(next));
+                }}
+                placeholder={`Default: ${activeFriend.friend.primaryNickname}`}
+                className="w-full rounded-xl bg-cbox-elevated/80 border border-cbox-border px-3 py-2 text-xs text-cbox-text"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setChatInfoOpen(false);
+                  setInChatSearchOpen(true);
+                  setInChatSearch('');
+                }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-elevated/60 border border-cbox-border/80 text-xs font-semibold text-cbox-text hover:border-cbox-accent transition"
+              >
+                <Search className="h-4 w-4 text-cbox-accent" /> Search Chat
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setChatInfoOpen(false);
+                  if (!activeConversationId) return;
+                  setMediaGalleryOpen(true);
+                  try {
+                    const r = await apiFetch<{ media: Array<{ id: string; url: string; kind: string; caption: string }>; links: Array<{ id: string; url: string }> }>(`/api/chat/conversations/${activeConversationId}/media-gallery`);
+                    setGalleryData(r);
+                  } catch {}
+                }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-elevated/60 border border-cbox-border/80 text-xs font-semibold text-cbox-text hover:border-cbox-accent transition"
+              >
+                <Images className="h-4 w-4 text-sky-500" /> Media & Links
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setChatInfoOpen(false);
+                  setStarredModalOpen(true);
+                  try {
+                    const r = await apiFetch<{ messages: ChatMessage[] }>('/api/chat/starred');
+                    setStarredMsgs(r.messages || []);
+                  } catch {}
+                }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-elevated/60 border border-cbox-border/80 text-xs font-semibold text-cbox-text hover:border-cbox-accent transition"
+              >
+                <Star className="h-4 w-4 text-amber-400" /> Starred
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setChatInfoOpen(false);
+                  setWallpaperOpen(true);
+                }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-elevated/60 border border-cbox-border/80 text-xs font-semibold text-cbox-text hover:border-cbox-accent transition"
+              >
+                <Palette className="h-4 w-4 text-violet-500" /> Wallpaper
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const lines = messages.map((m) => `[${new Date(m.createdAt).toLocaleString()}] ${m.senderId === currentUser.id ? 'You' : activeFriend.friend.primaryNickname}: ${m.content || (m.mediaKind || '')}`);
+                  const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+                  const a = document.createElement('a');
+                  a.href = URL.createObjectURL(blob);
+                  a.download = `chatterbox-${activeFriend.friend.username}-chat.txt`;
+                  a.click();
+                  onNotify('Chat exported as .txt!', 'success');
+                }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-elevated/60 border border-cbox-border/80 text-xs font-semibold text-cbox-text hover:border-cbox-accent transition"
+              >
+                <Download className="h-4 w-4 text-emerald-500" /> Export .txt
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleToggleVaultForActive();
+                  setChatInfoOpen(false);
+                }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-elevated/60 border border-cbox-border/80 text-xs font-semibold text-cbox-text hover:border-cbox-violet transition"
+              >
+                <EyeOff className="h-4 w-4 text-cbox-violet" /> {activeFriend.hiddenInVault ? 'Unhide Vault' : 'Hide in Vault'}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-cbox-elevated/60 border border-cbox-border/80 text-xs">
+              <span className="flex items-center gap-2 font-semibold text-cbox-text">
+                <Timer className="h-4 w-4 text-cbox-violet" /> Disappearing Messages
+              </span>
+              <select
+                aria-label="Disappearing messages timer"
+                value={disappearSeconds}
+                onChange={(e) => handleSetDisappear(Number(e.target.value))}
+                className="rounded-lg bg-cbox-surface border border-cbox-border px-2.5 py-1 text-xs font-semibold text-cbox-text"
+              >
+                <option value={0}>Off</option>
+                <option value={300}>5 minutes</option>
+                <option value={3600}>1 hour</option>
+                <option value={86400}>24 hours</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setChatInfoOpen(false);
+                setBlockTarget(activeFriend.friend);
+              }}
+              className="w-full py-2.5 rounded-2xl bg-cbox-danger/10 border border-cbox-danger/30 text-cbox-danger text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-cbox-danger/15 transition"
+            >
+              <Ban className="h-4 w-4" /> Block @{activeFriend.friend.username}
+            </button>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={wallpaperOpen} onClose={() => setWallpaperOpen(false)} title="1:1 Chat Background">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
