@@ -888,7 +888,7 @@ profileRouter.get('/me/stats-card.png', async (req: AuthenticatedRequest, res) =
   const level = Math.max(1, Math.floor((me.xp || 0) / 100) + 1);
   const png = await pyProfileCardPng({
     displayName: me.primaryNickname,
-    username: me.username,
+    username: me.usernameDisplay,
     level,
     xp: me.xp || 0,
     posts: postCount,
@@ -901,7 +901,7 @@ profileRouter.get('/me/stats-card.png', async (req: AuthenticatedRequest, res) =
     return;
   }
   res.setHeader('Content-Type', 'image/png');
-  res.setHeader('Content-Disposition', `attachment; filename="chatterbox-${me.username}-card.png"`);
+  res.setHeader('Content-Disposition', `attachment; filename="chatterbox-${me.usernameDisplay}-card.png"`);
   res.send(png);
 });
 
@@ -920,7 +920,7 @@ profileRouter.get('/me/export', async (req: AuthenticatedRequest, res) => {
     exportedAt: new Date().toISOString(),
     app: 'Chatterbox CB2.7',
     account: {
-      username: me.username,
+      username: me.usernameDisplay,
       displayName: me.primaryNickname,
       bio: me.bio,
       xp: me.xp || 0,
@@ -931,7 +931,7 @@ profileRouter.get('/me/export', async (req: AuthenticatedRequest, res) => {
     posts,
   };
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Content-Disposition', `attachment; filename="chatterbox-${me.username}-backup.json"`);
+  res.setHeader('Content-Disposition', `attachment; filename="chatterbox-${me.usernameDisplay}-backup.json"`);
   res.send(JSON.stringify(payload, null, 2));
 });
 
