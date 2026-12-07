@@ -91,6 +91,11 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
   }, []);
 
   useEffect(() => {
+    document.documentElement.setAttribute('data-chat-fullscreen', activeGroup ? 'true' : 'false');
+    return () => document.documentElement.setAttribute('data-chat-fullscreen', 'false');
+  }, [activeGroup]);
+
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, activeGroup?.id]);
 
@@ -287,8 +292,8 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
 
   if (activeGroup) {
     return (
-      <section className="flex flex-col h-[calc(100dvh-18rem)] min-h-[340px] md:h-[calc(100dvh-11rem)] md:min-h-[480px] rounded-2xl border border-cbox-border bg-cbox-surface overflow-hidden shadow-soft">
-        <header className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-cbox-border bg-cbox-surface">
+      <section className="flex flex-col h-[100dvh] md:h-[calc(100dvh-10rem)] md:min-h-[500px] rounded-none md:rounded-3xl cb-bento-card overflow-hidden shadow-soft animate-fade-slide">
+        <header className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 pt-safe border-b border-cbox-border/60 bg-cbox-surface/80 backdrop-blur-xl">
           <div className="flex items-center gap-2 min-w-0">
             <button type="button" onClick={() => setActiveGroup(null)} className="p-2 rounded-xl hover:bg-cbox-elevated text-cbox-muted">
               <ArrowLeft className="h-4 w-4" />
@@ -306,7 +311,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
             <button
               type="button"
               onClick={() => setMembersOpen(true)}
-              className="p-2 rounded-xl border border-cbox-border text-cbox-text hover:bg-cbox-elevated"
+              className="h-8 w-8 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-text hover:bg-cbox-elevated flex items-center justify-center transition"
               title="Members & Ranks"
             >
               <Users className="h-3.5 w-3.5 text-cbox-accent" />
@@ -314,7 +319,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
             <button
               type="button"
               onClick={() => setWallpaperOpen(true)}
-              className="p-2 rounded-xl border border-cbox-border text-cbox-text hover:bg-cbox-elevated"
+              className="h-8 w-8 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-text hover:bg-cbox-elevated flex items-center justify-center transition"
               title="Chat Wallpaper"
             >
               <Palette className="h-3.5 w-3.5 text-cbox-violet" />
@@ -325,7 +330,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
                 navigator.clipboard?.writeText(activeGroup.inviteCode);
                 onNotify(`Invite code copied: ${activeGroup.inviteCode}`, 'success');
               }}
-              className="p-2 rounded-xl border border-cbox-border text-cbox-text hover:bg-cbox-elevated"
+              className="h-8 w-8 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-text hover:bg-cbox-elevated flex items-center justify-center transition"
               title={`Copy Invite: ${activeGroup.inviteCode}`}
             >
               <Copy className="h-3.5 w-3.5 text-cbox-accent" />
@@ -333,7 +338,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
             <button
               type="button"
               onClick={() => setPollOpen(true)}
-              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-cbox-violet/15 text-cbox-violet border border-cbox-violet/30 text-xs font-semibold"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-cbox-violet/15 text-cbox-violet border border-cbox-violet/30 text-xs font-bold"
             >
               <BarChart3 className="h-3.5 w-3.5" /> Poll
             </button>
@@ -355,7 +360,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
 
         <div className={`flex-1 min-h-0 overflow-y-auto p-4 space-y-4 ${getWallpaperClass(activeGroup.wallpaper)}`}>
           {polls.map((poll) => (
-            <div key={poll.id} className="p-4 rounded-2xl border border-cbox-violet/30 bg-cbox-surface space-y-2.5 shadow-sm">
+            <div key={poll.id} className="p-4 rounded-3xl cb-bento-card space-y-2.5 shadow-sm">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-cbox-text flex items-center gap-1.5">
                   <BarChart3 className="h-4 w-4 text-cbox-violet" /> {poll.question}
@@ -407,7 +412,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
                 <button type="button" onClick={() => setProfileUsername(m.sender.username)} className="shrink-0">
                   <Avatar src={m.sender.avatarUrl} name={m.sender.primaryNickname} size="sm" />
                 </button>
-                <div className="min-w-0 max-w-[85%] bg-cbox-surface/95 border border-cbox-border rounded-2xl rounded-tl-sm px-3.5 py-2 text-sm">
+                <div className="min-w-0 max-w-[85%] cb-incoming-bubble rounded-[22px] rounded-tl-[6px] px-3.5 py-2 text-[14px] leading-[1.38] tracking-[-0.01em] antialiased cb-msg-in">
                   <div className="flex items-center gap-1.5 flex-wrap text-xs">
                     <button type="button" onClick={() => setProfileUsername(m.sender.username)} className="font-bold text-cbox-accent hover:underline">
                       {m.sender.primaryNickname}
@@ -445,7 +450,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
           <div ref={messagesEndRef} />
         </div>
 
-        <div className="relative shrink-0 border-t border-cbox-border bg-cbox-surface p-2.5">
+        <div className="relative shrink-0 px-2.5 pb-2.5 pt-1.5 pb-safe bg-transparent">
           {pickerOpen && (
             <div className="absolute bottom-14 left-2 z-30">
               <EmojiStickerPicker

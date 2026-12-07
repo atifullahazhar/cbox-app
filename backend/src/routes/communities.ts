@@ -1,3 +1,4 @@
+import { pySummarizeChat } from '../services/pythonAuth.js';
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import multer from 'multer';
@@ -537,4 +538,29 @@ communitiesRouter.patch('/:id/countdown', async (req: AuthenticatedRequest, res)
     countdownTitle: updated.countdownTitle,
     countdownTarget: updated.countdownTarget ? updated.countdownTarget.toISOString() : null,
   });
+});
+
+
+// CB2.8 Python AI Catch Up Summary for Community Channel
+communitiesRouter.get('/:id/channels/:channelId/summary', async (req: AuthenticatedRequest, res) => {
+  const viewerId = req.auth!.user.id;
+  const mem = await prisma.communityMember.findUnique({
+    where: { communityId_userId: { communityId: req.params.id, userId: viewerId } },
+  });
+  if (!mem) {
+    res.status(403).json({ error: 'Not a member of this community.' });
+    return;
+  }
+  const msgs = await prisma.communityMessage.findMany({
+    where: { channelId: req.params.channelId },
+    orderBy: { createdAt: 'desc' },
+    take: 60,
+    include: { sender: { select: { primaryNickname: true } } },
+  });
+  const ordered = msgs.reverse().map((m) => ({
+    sender: m.senderId === viewerId ? 'You' : m.sender.primaryNickname,
+    content: m.content,
+  }));
+  const summary = await pySummarizeChat(ordered);
+  res.json(summary);
 });

@@ -125,8 +125,8 @@ export const DeveloperSpaceScreen: React.FC = () => {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const [announcementInput, setAnnouncementInput] = useState('');
-  const [wnVersion, setWnVersion] = useState('CB2.7');
-  const [wnTitle, setWnTitle] = useState('Chatterbox CB2.7 — Next-Gen Chat & Social Pack');
+  const [wnVersion, setWnVersion] = useState('CB2.8');
+  const [wnTitle, setWnTitle] = useState('Chatterbox CB2.8 — Next-Gen Chat & Social Pack');
   const [wnHighlights, setWnHighlights] = useState('Redesigned Glassmorphic Chat UI\nNotifications Center, Streaks & XP Leaderboard\nView-Once Media, Starred, Forward & Scheduled Messages');
   const [newBlockedWord, setNewBlockedWord] = useState('');
   const [newReservedHandle, setNewReservedHandle] = useState('');
@@ -360,7 +360,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-cbox-muted mt-0.5">
-                @{data.account.username} · CB2.7 Live Telemetry · Private DMs stay strictly isolated
+                @{data.account.username} · CB2.8 Live Telemetry · Private DMs stay strictly isolated
               </p>
             </div>
           </div>
@@ -509,7 +509,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
       )}
 
       {/* ===================== TAB 2: SAFETY & MODERATION ===================== */}
-            {/* ===================== BUG REPORTS TRACKER (CB2.7) ===================== */}
+            {/* ===================== BUG REPORTS TRACKER (CB2.8) ===================== */}
       {tab === 'bugs' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -713,7 +713,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
           
           <div className="rounded-3xl cb-bento-card p-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs font-bold text-cbox-text">🎉 Live Celebration Confetti (CB2.7)</h3>
+              <h3 className="text-xs font-bold text-cbox-text">🎉 Live Celebration Confetti (CB2.8)</h3>
               <p className="text-[11px] text-cbox-muted">Trigger a confetti celebration for all active Chatterbox users!</p>
             </div>
             <button
@@ -731,7 +731,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
 <div className="rounded-3xl cb-bento-card p-4 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-cbox-accent">✨ What&apos;s New Popup Editor</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input value={wnVersion} onChange={(e) => setWnVersion(e.target.value)} placeholder="Version (CB2.7)" className="rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
+              <input value={wnVersion} onChange={(e) => setWnVersion(e.target.value)} placeholder="Version (CB2.8)" className="rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
               <input value={wnTitle} onChange={(e) => setWnTitle(e.target.value)} placeholder="Release headline" className="sm:col-span-2 rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
             </div>
             <textarea rows={3} value={wnHighlights} onChange={(e) => setWnHighlights(e.target.value)} placeholder="One highlight per line..." className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
