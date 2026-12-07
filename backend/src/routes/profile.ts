@@ -1,3 +1,4 @@
+import { pyProfileCardPng } from '../services/pythonAuth.js';
 import { assertSafeText, awardXp, pushNotification } from '../services/moderation.js';
 import { Router } from 'express';
 import multer from 'multer';
@@ -876,6 +877,64 @@ profileRouter.post('/:username/restrict', async (req: AuthenticatedRequest, res)
 });
 
 // Public / Instagram-style Profile View
+
+// CB2.7 Python Pillow Shareable Profile & Stats Card PNG
+profileRouter.get('/me/stats-card.png', async (req: AuthenticatedRequest, res) => {
+  const me = req.auth!.user;
+  const [postCount, friendCount] = await Promise.all([
+    prisma.post.count({ where: { authorId: me.id } }),
+    prisma.friendship.count({ where: { OR: [{ userAId: me.id }, { userBId: me.id }] } }),
+  ]);
+  const level = Math.max(1, Math.floor((me.xp || 0) / 100) + 1);
+  const png = await pyProfileCardPng({
+    displayName: me.primaryNickname,
+    username: me.username,
+    level,
+    xp: me.xp || 0,
+    posts: postCount,
+    friends: friendCount,
+    streak: me.checkInStreak || 0,
+    mood: me.customStatusText || 'vibing',
+  });
+  if (!png) {
+    res.status(503).json({ error: 'Python Pillow card engine is warming up — try again in 3 seconds.' });
+    return;
+  }
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Content-Disposition', `attachment; filename="chatterbox-${me.username}-card.png"`);
+  res.send(png);
+});
+
+// CB2.7 One-Click Account & Posts JSON Backup Export
+profileRouter.get('/me/export', async (req: AuthenticatedRequest, res) => {
+  const me = req.auth!.user;
+  const [posts, friendCount] = await Promise.all([
+    prisma.post.findMany({
+      where: { authorId: me.id },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, caption: true, audience: true, createdAt: true },
+    }),
+    prisma.friendship.count({ where: { OR: [{ userAId: me.id }, { userBId: me.id }] } }),
+  ]);
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    app: 'Chatterbox CB2.7',
+    account: {
+      username: me.username,
+      displayName: me.primaryNickname,
+      bio: me.bio,
+      xp: me.xp || 0,
+      checkInStreak: me.checkInStreak || 0,
+      themeKey: me.themeKey,
+      friendCount,
+    },
+    posts,
+  };
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', `attachment; filename="chatterbox-${me.username}-backup.json"`);
+  res.send(JSON.stringify(payload, null, 2));
+});
+
 profileRouter.get('/:username', async (req: AuthenticatedRequest, res) => {
   const normalized = req.params.username.trim().toLowerCase();
   const target = await prisma.user.findUnique({ where: { usernameNormalized: normalized } });

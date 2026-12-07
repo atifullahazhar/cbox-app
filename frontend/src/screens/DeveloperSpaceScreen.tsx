@@ -125,13 +125,14 @@ export const DeveloperSpaceScreen: React.FC = () => {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const [announcementInput, setAnnouncementInput] = useState('');
-  const [wnVersion, setWnVersion] = useState('CB2.6');
-  const [wnTitle, setWnTitle] = useState('Chatterbox CB2.6 — Next-Gen Chat & Social Pack');
+  const [wnVersion, setWnVersion] = useState('CB2.7');
+  const [wnTitle, setWnTitle] = useState('Chatterbox CB2.7 — Next-Gen Chat & Social Pack');
   const [wnHighlights, setWnHighlights] = useState('Redesigned Glassmorphic Chat UI\nNotifications Center, Streaks & XP Leaderboard\nView-Once Media, Starred, Forward & Scheduled Messages');
   const [newBlockedWord, setNewBlockedWord] = useState('');
   const [newReservedHandle, setNewReservedHandle] = useState('');
   const [userSearch, setUserSearch] = useState('');
   const [dbPingMs, setDbPingMs] = useState<number | null>(null);
+  const [liveTelemetry, setLiveTelemetry] = useState<{ healthScore: number; grade: string; engagementPct: number; alerts: string[]; memMb: number; uptimeMin: number; avgLatencyMs: number; requestCount: number } | null>(null);
 
   async function loadAll() {
     setLoading(true);
@@ -143,6 +144,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
       setData(statusRes);
       setAnnouncementInput(statusRes.announcement || '');
       setReports(repRes.reports);
+      apiFetch<any>('/api/developer/telemetry-live').then((lt) => setLiveTelemetry(lt)).catch(() => {});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Access denied.');
     } finally {
@@ -358,7 +360,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-cbox-muted mt-0.5">
-                @{data.account.username} · CB2.6 Live Telemetry · Private DMs stay strictly isolated
+                @{data.account.username} · CB2.7 Live Telemetry · Private DMs stay strictly isolated
               </p>
             </div>
           </div>
@@ -399,6 +401,38 @@ export const DeveloperSpaceScreen: React.FC = () => {
       {/* ===================== TAB 1: OVERVIEW & OPS ===================== */}
       {tab === 'overview' && (
         <div className="space-y-4">
+          {liveTelemetry && (
+            <div className="rounded-3xl cb-bento-card p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="h-12 w-12 rounded-2xl cb-cobalt-bubble flex flex-col items-center justify-center leading-none">
+                  <span className="text-[9px] font-bold uppercase opacity-80">Health</span>
+                  <strong className="text-lg font-black">{liveTelemetry.grade}</strong>
+                </div>
+                <div className="space-y-0.5 text-xs">
+                  <p className="font-bold text-cbox-text">Python Telemetry Engine · Score {liveTelemetry.healthScore}/100</p>
+                  <p className="text-[11px] text-cbox-muted">
+                    RAM: <strong>{liveTelemetry.memMb} MB</strong> · Avg Latency: <strong>{liveTelemetry.avgLatencyMs}ms</strong> · Uptime: <strong>{liveTelemetry.uptimeMin}m</strong> · Active Ratio: <strong>{liveTelemetry.engagementPct}%</strong>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), config: data.config, featureFlags: data.featureFlags, customBlockedWords: data.customBlockedWords }, null, 2)], { type: 'application/json' });
+                  const a = document.createElement('a');
+                  a.href = URL.createObjectURL(blob);
+                  a.download = 'chatterbox-cb27-config.json';
+                  a.click();
+                  flash('Exported Developer Config JSON!');
+                }}
+                className="px-3.5 py-2 rounded-full bg-cbox-surface/80 border border-cbox-border/80 text-xs font-bold text-cbox-text hover:border-cbox-accent transition"
+              >
+                Export Config JSON
+              </button>
+            </div>
+          )}
+
+
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             {[
               { label: 'Total Users', val: data.telemetry.totalUsers, icon: <Users className="h-4 w-4" />, tone: 'bg-sky-500/15 text-sky-500' },
@@ -475,7 +509,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
       )}
 
       {/* ===================== TAB 2: SAFETY & MODERATION ===================== */}
-            {/* ===================== BUG REPORTS TRACKER (CB2.6) ===================== */}
+            {/* ===================== BUG REPORTS TRACKER (CB2.7) ===================== */}
       {tab === 'bugs' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -679,7 +713,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
           
           <div className="rounded-3xl cb-bento-card p-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs font-bold text-cbox-text">🎉 Live Celebration Confetti (CB2.6)</h3>
+              <h3 className="text-xs font-bold text-cbox-text">🎉 Live Celebration Confetti (CB2.7)</h3>
               <p className="text-[11px] text-cbox-muted">Trigger a confetti celebration for all active Chatterbox users!</p>
             </div>
             <button
@@ -697,7 +731,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
 <div className="rounded-3xl cb-bento-card p-4 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-cbox-accent">✨ What&apos;s New Popup Editor</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input value={wnVersion} onChange={(e) => setWnVersion(e.target.value)} placeholder="Version (CB2.6)" className="rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
+              <input value={wnVersion} onChange={(e) => setWnVersion(e.target.value)} placeholder="Version (CB2.7)" className="rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
               <input value={wnTitle} onChange={(e) => setWnTitle(e.target.value)} placeholder="Release headline" className="sm:col-span-2 rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
             </div>
             <textarea rows={3} value={wnHighlights} onChange={(e) => setWnHighlights(e.target.value)} placeholder="One highlight per line..." className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />

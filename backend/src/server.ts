@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import { generalApiLimiter } from './middleware/rateLimits.js';
@@ -39,6 +40,36 @@ app.use(
   })
 );
 app.use(cookieParser());
+
+// CB2.7 Live Request Telemetry & Error Ring Buffer (consumed by Developer Control)
+export const cbTelemetry = {
+  startedAt: Date.now(),
+  requestCount: 0,
+  totalLatencyMs: 0,
+  recentErrors: [] as Array<{ time: string; path: string; status: number; msg: string }>,
+};
+
+app.use((req, res, next) => {
+  const start = Date.now();
+  const reqId = crypto.randomBytes(4).toString('hex');
+  res.setHeader('X-Request-Id', reqId);
+  res.on('finish', () => {
+    const dur = Date.now() - start;
+    cbTelemetry.requestCount += 1;
+    cbTelemetry.totalLatencyMs += dur;
+    if (res.statusCode >= 500) {
+      cbTelemetry.recentErrors.unshift({
+        time: new Date().toISOString(),
+        path: req.path,
+        status: res.statusCode,
+        msg: `HTTP ${res.statusCode} (${dur}ms)`,
+      });
+      if (cbTelemetry.recentErrors.length > 30) cbTelemetry.recentErrors.pop();
+    }
+  });
+  next();
+});
+
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', generalApiLimiter);
 
@@ -46,7 +77,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'chatterbox-cb2',
-    version: '2.0.0',
+    version: '2.7.0',
     timestamp: new Date().toISOString(),
   });
 });
@@ -136,6 +167,26 @@ process.on('unhandledRejection', (reason) => {
 
 ensureSchemaUpToDate().finally(() => {
 httpServer.listen(env.port, () => {
-  console.log(`[Chatterbox CB2.0] Listening on port ${env.port} (${env.nodeEnv})`);
+  console.log(`[Chatterbox CB2.7] Listening on port ${env.port} (${env.nodeEnv})`);
 });
 });
+
+// CB2.7 Background Auto-Sweeper (expired stories & disappearing messages every 15m)
+setInterval(async () => {
+  try {
+    const now = new Date();
+    await prisma.story.deleteMany({ where: { expiresAt: { lt: now } } });
+    await prisma.message.deleteMany({ where: { expiresAt: { not: null, lt: now } } });
+  } catch {}
+}, 15 * 60 * 1000);
+
+// CB2.7 Graceful Shutdown Handler (zero 502 spikes on Render redeploy)
+const gracefulShutdown = (signal: string) => {
+  console.log(`[Chatterbox CB2.7] Received ${signal}, draining connections...`);
+  httpServer.close(() => {
+    prisma.$disconnect().finally(() => process.exit(0));
+  });
+  setTimeout(() => process.exit(0), 6000).unref();
+};
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

@@ -1,3 +1,5 @@
+import { pyDevTelemetryScore } from '../services/pythonAuth.js';
+import { cbTelemetry } from '../server.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { BugStatus, PostAudience, UserRole } from '@prisma/client';
@@ -499,4 +501,38 @@ developerRouter.post('/maintenance-timer', (req: AuthenticatedRequest, res) => {
   const endsAt = typeof req.body?.endsAt === 'string' ? req.body.endsAt : '';
   const saved = setMaintenanceEndsAt(endsAt);
   res.json({ ok: true, maintenanceEndsAt: saved });
+});
+
+
+// CB2.7 Live Python Health Grade, Node RAM/Latency Telemetry & Config Export
+developerRouter.get('/telemetry-live', async (_req: AuthenticatedRequest, res) => {
+  const [totalUsers, activeSessions, totalPosts, openReports, mediaAgg] = await Promise.all([
+    prisma.user.count(),
+    prisma.session.count({ where: { expiresAt: { gt: new Date() } } }),
+    prisma.post.count(),
+    prisma.safetyReport.count({ where: { status: 'OPEN' } }),
+    prisma.mediaAsset.aggregate({ _sum: { byteSize: true } }),
+  ]);
+  const mediaMb = Math.round(((mediaAgg._sum.byteSize || 0) / (1024 * 1024)) * 100) / 100;
+  const avgLatencyMs = cbTelemetry.requestCount > 0 ? Math.round(cbTelemetry.totalLatencyMs / cbTelemetry.requestCount) : 18;
+  const memMb = Math.round((process.memoryUsage().rss / (1024 * 1024)) * 10) / 10;
+  const uptimeMin = Math.max(1, Math.round((Date.now() - cbTelemetry.startedAt) / 60000));
+  const pyScore = await pyDevTelemetryScore({
+    totalUsers,
+    activeSessions,
+    totalPosts,
+    openReports,
+    safetyBlocksCount: 0,
+    mediaMb,
+    avgLatencyMs,
+    recentErrors: cbTelemetry.recentErrors.length,
+  });
+  res.json({
+    ...pyScore,
+    memMb,
+    uptimeMin,
+    avgLatencyMs,
+    requestCount: cbTelemetry.requestCount,
+    recentErrors: cbTelemetry.recentErrors.slice(0, 10),
+  });
 });

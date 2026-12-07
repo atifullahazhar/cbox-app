@@ -483,7 +483,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               🔖 Saved
             </button>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setCheckInOpen(true)}
@@ -498,6 +498,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             >
               {postLayout === 'list' ? 'Grid View' : 'List View'}
             </button>
+            <a
+              href="/api/profile/me/stats-card.png"
+              download
+              className="px-3 py-1.5 rounded-full cb-bento-card text-xs font-bold text-cbox-accent hover:scale-[1.02] transition"
+            >
+              🪪 Stats Card
+            </a>
+            <a
+              href="/api/profile/me/export"
+              download
+              className="px-3 py-1.5 rounded-full cb-bento-card text-xs font-semibold text-cbox-muted hover:text-cbox-text transition"
+            >
+              📦 Backup
+            </a>
           </div>
         </div>
 

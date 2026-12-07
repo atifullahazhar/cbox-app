@@ -23,6 +23,8 @@ import {
   MoreVertical,
   Palette,
   User,
+  Sparkles,
+  BarChart2,
 } from 'lucide-react';
 import type {
   ChatMessage,
@@ -115,6 +117,10 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const [schedTime, setSchedTime] = useState('');
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
+  const [summaryModalOpen, setSummaryModalOpen] = useState(false);
+  const [summaryData, setSummaryData] = useState<{ bullets: string[]; keywords: string[]; messageCount: number } | null>(null);
+  const [wrappedModalOpen, setWrappedModalOpen] = useState(false);
+  const [wrappedData, setWrappedData] = useState<{ totalMessages: number; vibeScore: number; vibeLabel: string; peakHour: string; topEmojis: string[]; avgLength: number } | null>(null);
   const [unreadDividerCount, setUnreadDividerCount] = useState(0);
   const [scrolledUnread, setScrolledUnread] = useState(0);
   const [chatFolder, setChatFolder] = useState<'all' | 'unread' | 'streaks'>('all');
@@ -1161,6 +1167,40 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
+                onClick={async () => {
+                  setChatInfoOpen(false);
+                  if (!activeConversationId) return;
+                  setSummaryData(null);
+                  setSummaryModalOpen(true);
+                  try {
+                    const r = await apiFetch<{ bullets: string[]; keywords: string[]; messageCount: number }>(`/api/chat/conversations/${activeConversationId}/summary`);
+                    setSummaryData(r);
+                  } catch {
+                    setSummaryData({ bullets: ['Could not summarize right now.'], keywords: [], messageCount: 0 });
+                  }
+                }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-accent/10 border border-cbox-accent/30 text-xs font-bold text-cbox-accent hover:bg-cbox-accent/15 transition"
+              >
+                <Sparkles className="h-4 w-4" /> AI Catch Up
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setChatInfoOpen(false);
+                  if (!activeConversationId) return;
+                  setWrappedData(null);
+                  setWrappedModalOpen(true);
+                  try {
+                    const r = await apiFetch<{ totalMessages: number; vibeScore: number; vibeLabel: string; peakHour: string; topEmojis: string[]; avgLength: number }>(`/api/chat/conversations/${activeConversationId}/wrapped`);
+                    setWrappedData(r);
+                  } catch {}
+                }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-violet/10 border border-cbox-violet/30 text-xs font-bold text-cbox-violet hover:bg-cbox-violet/15 transition"
+              >
+                <BarChart2 className="h-4 w-4" /> Chat Wrapped
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setChatInfoOpen(false);
                   setInChatSearchOpen(true);
@@ -1263,6 +1303,67 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             >
               <Ban className="h-4 w-4" /> Block @{activeFriend.friend.username}
             </button>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={summaryModalOpen} onClose={() => setSummaryModalOpen(false)} title="✨ Python AI Catch Up" maxWidthClass="max-w-md">
+        {!summaryData ? (
+          <LoadingSkeleton rows={2} />
+        ) : (
+          <div className="space-y-3">
+            <p className="text-[11px] font-semibold text-cbox-muted">Quick recap from the latest {summaryData.messageCount} messages:</p>
+            <ul className="space-y-2">
+              {summaryData.bullets.map((b, i) => (
+                <li key={i} className="p-2.5 rounded-2xl bg-cbox-elevated/70 border border-cbox-border/70 text-xs text-cbox-text leading-relaxed">
+                  {b}
+                </li>
+              ))}
+            </ul>
+            {summaryData.keywords.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {summaryData.keywords.map((kw) => (
+                  <span key={kw} className="px-2.5 py-0.5 rounded-full bg-cbox-accent/15 text-cbox-accent text-[11px] font-bold">
+                    #{kw}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={wrappedModalOpen} onClose={() => setWrappedModalOpen(false)} title="📊 Chatterbox Wrapped" maxWidthClass="max-w-sm">
+        {!wrappedData ? (
+          <LoadingSkeleton rows={2} />
+        ) : (
+          <div className="space-y-3.5 text-center">
+            <div className="p-4 rounded-3xl cb-cobalt-bubble space-y-1">
+              <p className="text-[11px] uppercase tracking-wider opacity-85 font-bold">Chat Vibe Score</p>
+              <p className="text-3xl font-black">{wrappedData.vibeScore}%</p>
+              <p className="text-xs font-semibold opacity-95">{wrappedData.vibeLabel}</p>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="p-2.5 rounded-2xl bg-cbox-elevated/70 border border-cbox-border/70">
+                <span className="text-[10px] text-cbox-muted block">Messages</span>
+                <strong className="text-sm font-extrabold text-cbox-text">{wrappedData.totalMessages}</strong>
+              </div>
+              <div className="p-2.5 rounded-2xl bg-cbox-elevated/70 border border-cbox-border/70">
+                <span className="text-[10px] text-cbox-muted block">Peak Hour</span>
+                <strong className="text-sm font-extrabold text-cbox-text">{wrappedData.peakHour}</strong>
+              </div>
+              <div className="p-2.5 rounded-2xl bg-cbox-elevated/70 border border-cbox-border/70">
+                <span className="text-[10px] text-cbox-muted block">Avg Chars</span>
+                <strong className="text-sm font-extrabold text-cbox-text">{wrappedData.avgLength}</strong>
+              </div>
+            </div>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              {wrappedData.topEmojis.map((em, i) => (
+                <span key={i} className="h-9 w-9 rounded-full bg-cbox-elevated/80 border border-cbox-border/70 flex items-center justify-center text-lg">
+                  {em}
+                </span>
+              ))}
+            </div>
           </div>
         )}
       </Modal>

@@ -1,3 +1,4 @@
+import { pySummarizeChat, pyChatWrapped } from '../services/pythonAuth.js';
 import { assertSafeText, awardXp, pushNotification } from '../services/moderation.js';
 import { Router } from 'express';
 import multer from 'multer';
@@ -1006,4 +1007,50 @@ chatRouter.get('/conversations/:id/media-gallery', async (req: AuthenticatedRequ
     }
   }
   res.json({ media, links: links.slice(0, 40) });
+});
+
+
+// CB2.7 Python Smart "Catch Up" Summarizer
+chatRouter.get('/conversations/:conversationId/summary', async (req: AuthenticatedRequest, res) => {
+  const userId = req.auth!.user.id;
+  const convId = req.params.conversationId;
+  const conv = await prisma.conversation.findUnique({ where: { id: convId } });
+  if (!conv || (conv.userAId !== userId && conv.userBId !== userId)) {
+    res.status(403).json({ error: 'Not a participant.' });
+    return;
+  }
+  const msgs = await prisma.message.findMany({
+    where: { conversationId: convId, deletedAt: null },
+    orderBy: { createdAt: 'desc' },
+    take: 60,
+    include: { sender: { select: { primaryNickname: true } } },
+  });
+  const ordered = msgs.reverse().map((m) => ({
+    sender: m.senderId === userId ? 'You' : m.sender.primaryNickname,
+    content: m.content,
+  }));
+  const summary = await pySummarizeChat(ordered);
+  res.json(summary);
+});
+
+// CB2.7 Python "Chatterbox Wrapped" Sentiment & Activity Analytics
+chatRouter.get('/conversations/:conversationId/wrapped', async (req: AuthenticatedRequest, res) => {
+  const userId = req.auth!.user.id;
+  const convId = req.params.conversationId;
+  const conv = await prisma.conversation.findUnique({ where: { id: convId } });
+  if (!conv || (conv.userAId !== userId && conv.userBId !== userId)) {
+    res.status(403).json({ error: 'Not a participant.' });
+    return;
+  }
+  const msgs = await prisma.message.findMany({
+    where: { conversationId: convId, deletedAt: null },
+    orderBy: { createdAt: 'desc' },
+    take: 250,
+    select: { content: true, createdAt: true },
+  });
+  const wrapped = await pyChatWrapped(
+    msgs.map((m) => ({ content: m.content, createdAt: m.createdAt.toISOString() })),
+    'Friend'
+  );
+  res.json(wrapped);
 });

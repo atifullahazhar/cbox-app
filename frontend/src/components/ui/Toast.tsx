@@ -32,7 +32,7 @@ export const Toast: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
         return (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-start gap-3 rounded-full cb-apple-glass-card shadow-xl bg-cbox-surface border ${accent} px-4 py-3 shadow-soft`}
+            className={`pointer-events-auto cb-island-in flex items-center gap-2.5 rounded-full cb-apple-glass-card shadow-2xl border ${accent} px-4 py-2.5`}
           >
             <Icon className="h-5 w-5 shrink-0 mt-0.5" />
             <p className="text-sm text-cbox-text flex-1 leading-snug">{t.message}</p>

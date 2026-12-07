@@ -462,3 +462,30 @@ button:not(:disabled):active {
     padding: 0 !important;
   }
 }
+
+/* ==================== CB2.7 FLUID MOTION & SHIMMER GLASS ==================== */
+@keyframes cbIslandIn {
+  0% { opacity: 0; transform: translateY(-18px) scale(0.86); }
+  65% { opacity: 1; transform: translateY(2px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cbShimmerSweep {
+  0% { background-position: -220% 0; }
+  100% { background-position: 220% 0; }
+}
+
+.cb-island-in {
+  animation: cbIslandIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cb-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--cbox-elevated) / 0.55) 25%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgb(var(--cbox-elevated) / 0.55) 75%
+  );
+  background-size: 220% 100%;
+  animation: cbShimmerSweep 1.6s ease-in-out infinite;
+}

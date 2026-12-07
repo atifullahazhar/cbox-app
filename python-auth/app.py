@@ -245,3 +245,284 @@ def api_totp_setup(body: TotpSetupRequest, x_internal_key: Optional[str] = Heade
 def api_totp_verify(body: TotpVerifyRequest, x_internal_key: Optional[str] = Header(default=None)):
     verify_internal_key(x_internal_key)
     return {"valid": verify_totp_code(body.secret, body.code)}
+
+
+# ==============================================================================
+# CHATTERBOX CB2.7 — PYTHON INTELLIGENCE ENGINE (10 FEATURES)
+# 1. Image Optimizer + EXIF Scrubber + dHash + Safe-Image Screener (Pillow)
+# 2. Dynamic Adaptive Theme Palette Extractor
+# 3. Smart Hinglish/Leetspeak Spam & Toxicity Scorer
+# 4. Shareable Profile & Stats Card PNG Generator (Pillow)
+# 5. Voice Note Waveform Peak Extractor
+# 6. Smart "Catch Up" Extractive Chat Summarizer
+# 7. "Chatterbox Wrapped" Sentiment & Activity Analytics
+# 8. Developer Telemetry Health Grade & Anomaly Predictor
+# ==============================================================================
+import io
+import math
+from collections import Counter
+from typing import List
+
+try:
+    from PIL import Image as PILImage, ImageDraw, ImageFont, ImageOps
+    HAS_PIL = True
+except Exception:
+    HAS_PIL = False
+
+
+class MediaBase64Request(BaseModel):
+    dataBase64: str
+    maxWidth: int = 1280
+    maxHeight: int = 1280
+
+
+class ToxicityRequest(BaseModel):
+    text: str = Field(..., max_length=4000)
+
+
+class SummarizeRequest(BaseModel):
+    messages: List[dict]
+
+
+class WrappedRequest(BaseModel):
+    messages: List[dict]
+    friendName: str = "Friend"
+
+
+class ProfileCardRequest(BaseModel):
+    displayName: str
+    username: str
+    level: int = 1
+    xp: int = 0
+    posts: int = 0
+    friends: int = 0
+    streak: int = 0
+    mood: str = "vibing"
+
+
+class TelemetryScoreRequest(BaseModel):
+    totalUsers: int = 0
+    activeSessions: int = 0
+    totalPosts: int = 0
+    openReports: int = 0
+    safetyBlocksCount: int = 0
+    mediaMb: float = 0.0
+    avgLatencyMs: float = 40.0
+    recentErrors: int = 0
+
+
+def _compute_dhash(img) -> str:
+    gray = img.convert("L").resize((9, 8))
+    pixels = list(gray.getdata())
+    bits = []
+    for row in range(8):
+        for col in range(8):
+            bits.append("1" if pixels[row * 9 + col] > pixels[row * 9 + col + 1] else "0")
+    return f"{int(''.join(bits), 2):016x}"
+
+
+@app.post("/internal/media/optimize")
+def api_optimize_media(body: MediaBase64Request, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    raw = base64.b64decode(body.dataBase64)
+    if not HAS_PIL:
+        return {"optimizedBase64": body.dataBase64, "dhash": hashlib.sha256(raw).hexdigest()[:16], "riskScore": 0, "palette": ["#007aff", "#818cf8"]}
+    img = PILImage.open(io.BytesIO(raw))
+    img = ImageOps.exif_transpose(img).convert("RGB")
+    img.thumbnail((body.maxWidth, body.maxHeight))
+    dhash = _compute_dhash(img)
+
+    # Extract 3-color adaptive pastel palette + lightweight skin-tone anomaly risk heuristic
+    small = img.resize((32, 32))
+    pixels = list(small.getdata())
+    avg_r = sum(p[0] for p in pixels) // len(pixels)
+    avg_g = sum(p[1] for p in pixels) // len(pixels)
+    avg_b = sum(p[2] for p in pixels) // len(pixels)
+    skin_like = sum(1 for r, g, b in pixels if r > 95 and g > 40 and b > 20 and r > g and r > b and abs(r - g) > 15)
+    risk_score = min(100, int((skin_like / len(pixels)) * 100))
+
+    out = io.BytesIO()
+    img.save(out, format="WEBP", quality=82, method=4)
+    opt_b64 = base64.b64encode(out.getvalue()).decode("ascii")
+    return {
+        "optimizedBase64": opt_b64,
+        "width": img.width,
+        "height": img.height,
+        "dhash": dhash,
+        "riskScore": risk_score,
+        "palette": [f"#{avg_r:02x}{avg_g:02x}{avg_b:02x}", f"#{min(255, avg_r+35):02x}{min(255, avg_g+35):02x}{min(255, avg_b+55):02x}"],
+    }
+
+
+@app.post("/internal/audio/waveform")
+def api_audio_waveform(body: MediaBase64Request, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    raw = base64.b64decode(body.dataBase64)
+    bars = 24
+    if len(raw) < bars:
+        return {"peaks": [40] * bars}
+    chunk = max(1, len(raw) // bars)
+    peaks = []
+    for i in range(bars):
+        seg = raw[i * chunk : (i + 1) * chunk]
+        if not seg:
+            peaks.append(25)
+            continue
+        mean = sum(seg) / len(seg)
+        var = sum(abs(b - mean) for b in seg) / len(seg)
+        peaks.append(max(18, min(100, int(var * 1.9))))
+    return {"peaks": peaks}
+
+
+LEET_MAP = str.maketrans({"@": "a", "4": "a", "3": "e", "1": "i", "!": "i", "0": "o", "$": "s", "5": "s", "7": "t", "*": ""})
+TOXIC_TOKENS = {"fuck", "bitch", "chutiya", "madarchod", "behenchod", "bhosdike", "harami", "kutta", "scam", "phish", "nude", "porn", "xxx"}
+
+
+@app.post("/internal/ai/toxicity")
+def api_toxicity_score(body: ToxicityRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    raw = body.text.strip()
+    norm = re.sub(r"[^a-z0-9\s]", "", raw.lower().translate(LEET_MAP))
+    words = norm.split()
+    hits = [w for w in words if any(t in w for t in TOXIC_TOKENS)]
+    caps_ratio = (sum(1 for c in raw if c.isupper()) / max(1, len(raw))) if len(raw) > 12 else 0.0
+    repeat_spam = bool(re.search(r"(.){7,}", raw))
+    score = min(100, len(hits) * 45 + (20 if caps_ratio > 0.75 else 0) + (25 if repeat_spam else 0))
+    reasons = []
+    if hits:
+        reasons.append("abusive_or_restricted_terms")
+    if caps_ratio > 0.75:
+        reasons.append("excessive_caps")
+    if repeat_spam:
+        reasons.append("character_flood")
+    return {"score": score, "flagged": score >= 45, "reasons": reasons}
+
+
+STOPWORDS = {"the", "is", "are", "and", "to", "of", "in", "a", "for", "on", "it", "me", "you", "ki", "ke", "ka", "hai", "hain", "ko", "se", "ho", "na", "ye", "wo", "bhi", "toh", "kar", "tha", "thi", "mein", "aur"}
+
+
+@app.post("/internal/chat/summarize")
+def api_summarize_chat(body: SummarizeRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    texts = [m for m in body.messages if isinstance(m.get("content"), str) and len(m["content"].strip()) > 3 and not m["content"].startswith("[")]
+    if not texts:
+        return {"bullets": ["No text messages to summarize yet."], "keywords": [], "messageCount": 0}
+    freq: Counter = Counter()
+    for m in texts:
+        for w in re.findall(r"[a-zA-Z0-9]{3,}", m["content"].lower()):
+            if w not in STOPWORDS:
+                freq[w] += 1
+    top_kw = [k for k, _ in freq.most_common(5)]
+    scored = []
+    for idx, m in enumerate(texts):
+        words = re.findall(r"[a-zA-Z0-9]{3,}", m["content"].lower())
+        s = sum(freq[w] for w in words if w not in STOPWORDS) / max(1, math.sqrt(len(words) + 1))
+        # Slight recency boost
+        s += (idx / max(1, len(texts))) * 1.5
+        scored.append((s, m))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    picked = sorted(scored[:3], key=lambda x: texts.index(x[1]))
+    bullets = [f"{m.get('sender', 'User')}: {m['content'][:110]}" for _, m in picked]
+    return {"bullets": bullets, "keywords": top_kw, "messageCount": len(texts)}
+
+
+POS_WORDS = {"love", "awesome", "nice", "good", "great", "op", "best", "happy", "thanks", "mast", "badiya", "sahi", "perfect", "cool", "fire", "gg", "haha", "lol"}
+NEG_WORDS = {"bad", "bug", "error", "sad", "hate", "worst", "broken", "issue", "problem", "sorry", "galat", "ajib"}
+
+
+@app.post("/internal/chat/wrapped")
+def api_chat_wrapped(body: WrappedRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    msgs = body.messages
+    total = len(msgs)
+    if total == 0:
+        return {"totalMessages": 0, "vibeScore": 85, "vibeLabel": "Fresh Start ✨", "peakHour": "N/A", "topEmojis": ["✨", "💬"], "avgLength": 0}
+    hours: Counter = Counter()
+    emojis: Counter = Counter()
+    pos, neg, total_len = 0, 0, 0
+    emoji_re = re.compile(r"[🌀-🫿☀-➿]")
+    for m in msgs:
+        txt = str(m.get("content") or "")
+        total_len += len(txt)
+        for em in emoji_re.findall(txt):
+            emojis[em] += 1
+        toks = set(re.findall(r"[a-zA-Z]+", txt.lower()))
+        pos += len(toks & POS_WORDS)
+        neg += len(toks & NEG_WORDS)
+        ts = str(m.get("createdAt") or "")
+        if "T" in ts and len(ts) >= 13:
+            hours[ts[11:13]] += 1
+    peak_hr = hours.most_common(1)[0][0] + ":00" if hours else "Evening"
+    vibe_score = max(35, min(99, 72 + (pos * 4) - (neg * 3)))
+    vibe_label = "Ultra Chill & Positive ✨" if vibe_score >= 82 else "Active & Productive ⚡" if vibe_score >= 65 else "Debugging / Deep Focus 🛠️"
+    top_em = [e for e, _ in emojis.most_common(5)] or ["💬", "🔥", "✨"]
+    return {
+        "totalMessages": total,
+        "vibeScore": vibe_score,
+        "vibeLabel": vibe_label,
+        "peakHour": peak_hr,
+        "topEmojis": top_em,
+        "avgLength": round(total_len / max(1, total)),
+    }
+
+
+@app.post("/internal/card/profile")
+def api_profile_card(body: ProfileCardRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    if not HAS_PIL:
+        raise HTTPException(status_code=503, detail="Pillow image engine unavailable")
+    w, h = 800, 440
+    img = PILImage.new("RGB", (w, h), (240, 246, 255))
+    draw = ImageDraw.Draw(img)
+    # Soft gradient background
+    for y in range(h):
+        r = int(232 + (248 - 232) * (y / h))
+        g = int(242 + (240 - 242) * (y / h))
+        b = int(255 - 8 * (y / h))
+        draw.line([(0, y), (w, y)], fill=(r, g, b))
+    # Outer glass card
+    draw.rounded_rectangle([36, 36, w - 36, h - 36], radius=34, fill=(255, 255, 255), outline=(205, 222, 245), width=2)
+    # Cobalt accent header bar
+    draw.rounded_rectangle([60, 60, w - 60, 146], radius=24, fill=(0, 118, 255))
+    font_lg = ImageFont.load_default()
+    draw.text((88, 86), f"CHATTERBOX CB2.7  |  @{body.username}", fill=(255, 255, 255), font=font_lg)
+    draw.text((88, 112), f"{body.displayName}   ({body.mood})", fill=(224, 242, 254), font=font_lg)
+    # 4 Bento KPI boxes
+    stats = [
+        ("LEVEL", f"Lv. {body.level} ({body.xp} XP)"),
+        ("POSTS", str(body.posts)),
+        ("FRIENDS", str(body.friends)),
+        ("CHECK-IN", f"{body.streak} days"),
+    ]
+    bw = 158
+    for idx, (lbl, val) in enumerate(stats):
+        x0 = 60 + idx * (bw + 16)
+        draw.rounded_rectangle([x0, 176, x0 + bw, 290], radius=22, fill=(244, 248, 255), outline=(215, 228, 245), width=2)
+        draw.text((x0 + 18, 198), lbl, fill=(96, 114, 140), font=font_lg)
+        draw.text((x0 + 18, 232), val, fill=(15, 23, 42), font=font_lg)
+    draw.text((64, 336), "Verified Chatterbox Profile Card · Generated by Python Pillow Engine", fill=(100, 116, 139), font=font_lg)
+    out = io.BytesIO()
+    img.save(out, format="PNG")
+    return {"pngBase64": base64.b64encode(out.getvalue()).decode("ascii")}
+
+
+@app.post("/internal/dev/telemetry-score")
+def api_dev_telemetry_score(body: TelemetryScoreRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    score = 100
+    alerts = []
+    if body.openReports > 3:
+        score -= 12
+        alerts.append(f"{body.openReports} unresolved safety reports")
+    if body.avgLatencyMs > 250:
+        score -= 15
+        alerts.append(f"Elevated API latency ({round(body.avgLatencyMs)}ms)")
+    if body.recentErrors > 2:
+        score -= min(30, body.recentErrors * 6)
+        alerts.append(f"{body.recentErrors} recent backend errors logged")
+    if body.mediaMb > 250:
+        score -= 10
+        alerts.append("PostgreSQL BYTEA media > 250 MB — consider R2/S3 offload")
+    grade = "A+" if score >= 95 else "A" if score >= 88 else "B+" if score >= 78 else "B" if score >= 68 else "C"
+    engagement = round((body.activeSessions / max(1, body.totalUsers)) * 100, 1)
+    return {"healthScore": max(10, score), "grade": grade, "engagementPct": engagement, "alerts": alerts}
