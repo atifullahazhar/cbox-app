@@ -6,7 +6,6 @@ import {
   Check,
   CheckCheck,
   Reply,
-  Smile,
   Pencil,
   Trash2,
   Ban,
@@ -18,6 +17,7 @@ import {
   Pause,
   BarChart2,
   ExternalLink,
+  Copy,
 } from 'lucide-react';
 import type { ChatMessage } from '../../types';
 
@@ -87,7 +87,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
   onPin,
 }) => {
   const [showActions, setShowActions] = useState(false);
-  const [showPicker, setShowPicker] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState(message.content);
   const [speed, setSpeed] = useState<1 | 1.5 | 2>(1);
@@ -183,11 +183,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
   return (
     <div
       className={`group cb-msg-in flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${isFirstInGroup ? 'mt-3' : 'mt-[3px]'}`}
-      onMouseEnter={() => setShowActions(true)}
-      onMouseLeave={() => {
-        setShowActions(false);
-        setShowPicker(false);
-      }}
+
     >
       <div
         style={swipeOffset > 0 ? { transform: `translateX(${Math.min(swipeOffset, 56)}px)` } : undefined}
@@ -568,133 +564,167 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
           )}
         </div>
 
-        {/* Hover / Tap Floating Glass Action Bar (positioned cleanly above bubble for easy mobile tap) */}
-        {!isDeleted && message.deliveryState !== 'SENDING' && message.deliveryState !== 'FAILED' && (
-          <div
-            className={`absolute -top-9 z-30 flex items-center gap-0.5 px-1.5 py-1 rounded-full cb-bento-card shadow-lg transition-all duration-150 ${
-              isOwn ? 'right-0' : 'left-0'
-            } ${
-              showActions || showPicker ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto focus-within:opacity-100'
-            }`}
-          >
-            {onReact && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowPicker((v) => !v);
-                }}
-                aria-label="React to message"
-                className="p-1 rounded-full text-cbox-muted hover:text-cbox-text hover:bg-cbox-elevated"
-              >
-                <Smile className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {onReply && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onReply();
-                }}
-                aria-label="Reply to message"
-                className="p-1 rounded-full text-cbox-muted hover:text-cbox-text hover:bg-cbox-elevated"
-              >
-                <Reply className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {onStar && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onStar();
-                }}
-                title={message.isStarred ? 'Unstar message' : 'Star message'}
-                className={`p-1 rounded-full hover:bg-cbox-elevated ${
-                  message.isStarred ? 'text-amber-400' : 'text-cbox-muted hover:text-amber-400'
-                }`}
-              >
-                <Star className={`h-3.5 w-3.5 ${message.isStarred ? 'fill-amber-400' : ''}`} />
-              </button>
-            )}
-            {onForward && !message.isViewOnce && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onForward();
-                }}
-                title="Forward message"
-                className="p-1 rounded-full text-cbox-muted hover:text-cbox-accent hover:bg-cbox-elevated"
-              >
-                <Forward className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {onPin && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPin();
-                }}
-                title="Pin message to top"
-                className="p-1 rounded-full text-cbox-muted hover:text-cbox-accent hover:bg-cbox-elevated"
-              >
-                <Pin className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {isOwn && onEdit && !message.mediaKind && !poll && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setDraftText(message.content);
-                  setEditing(true);
-                }}
-                aria-label="Edit message"
-                className="p-1 rounded-full text-cbox-muted hover:text-cbox-text hover:bg-cbox-elevated"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {isOwn && onDelete && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete();
-                }}
-                aria-label="Delete message"
-                className="p-1 rounded-full text-cbox-muted hover:text-cbox-danger hover:bg-cbox-danger/10"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
+        {/* VisionOS 2-Tier Translucent Context Menu (opens cleanly on tap/click) */}
+        {showActions && !isDeleted && message.deliveryState !== 'SENDING' && message.deliveryState !== 'FAILED' && (
+          <>
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowActions(false);
+              }}
+              className="fixed inset-0 z-40 bg-slate-950/15 backdrop-blur-[2px]"
+            />
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[264px] space-y-2.5 cb-pop-in"
+            >
+              {/* Tier 1: Quick Reactions Glass Pill */}
+              {onReact && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-full cb-apple-glass-card shadow-2xl">
+                  {QUICK_EMOJIS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => {
+                        onReact(emoji);
+                        setShowActions(false);
+                      }}
+                      className="h-9 w-9 rounded-full hover:bg-cbox-elevated/80 flex items-center justify-center text-xl transition-transform hover:scale-125 active:scale-95"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-            {showPicker && onReact && (
-              <div
-                className={`absolute bottom-full mb-1.5 z-20 flex items-center gap-1 p-1.5 rounded-full cb-bento-card shadow-lg ${
-                  isOwn ? 'right-0' : 'left-0'
-                }`}
-              >
-                {QUICK_EMOJIS.map((emoji) => (
+              {/* Message Preview Snippet */}
+              {message.content && !poll && (
+                <div className="px-3.5 py-2 rounded-2xl cb-apple-glass-card text-xs text-cbox-muted line-clamp-2 text-center shadow-lg">
+                  {message.content}
+                </div>
+              )}
+
+              {/* Tier 2: Labeled Translucent Glass Action Sheet */}
+              <div className="rounded-3xl cb-apple-glass-card shadow-2xl overflow-hidden divide-y divide-cbox-border/45 text-[13px] font-semibold text-cbox-text">
+                {onReply && (
                   <button
-                    key={emoji}
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onReact(emoji);
-                      setShowPicker(false);
+                    onClick={() => {
+                      onReply();
+                      setShowActions(false);
                     }}
-                    className="h-7 w-7 rounded-full hover:bg-cbox-elevated flex items-center justify-center text-sm transition hover:scale-125"
+                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
                   >
-                    {emoji}
+                    <span>Reply</span>
+                    <span className="h-7 w-7 rounded-full bg-sky-500/15 text-sky-500 flex items-center justify-center">
+                      <Reply className="h-3.5 w-3.5" />
+                    </span>
                   </button>
-                ))}
+                )}
+
+                {message.content && !poll && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(message.content).catch(() => {});
+                      setCopied(true);
+                      window.setTimeout(() => {
+                        setCopied(false);
+                        setShowActions(false);
+                      }, 550);
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                  >
+                    <span>{copied ? 'Copied!' : 'Copy Text'}</span>
+                    <span className="h-7 w-7 rounded-full bg-slate-500/15 text-cbox-muted flex items-center justify-center">
+                      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                    </span>
+                  </button>
+                )}
+
+                {onStar && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onStar();
+                      setShowActions(false);
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                  >
+                    <span>{message.isStarred ? 'Unstar Message' : 'Star Message'}</span>
+                    <span className="h-7 w-7 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center">
+                      <Star className={`h-3.5 w-3.5 ${message.isStarred ? 'fill-amber-400' : ''}`} />
+                    </span>
+                  </button>
+                )}
+
+                {onPin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onPin();
+                      setShowActions(false);
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                  >
+                    <span>Pin to Top</span>
+                    <span className="h-7 w-7 rounded-full bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
+                      <Pin className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                )}
+
+                {onForward && !message.isViewOnce && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onForward();
+                      setShowActions(false);
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                  >
+                    <span>Forward</span>
+                    <span className="h-7 w-7 rounded-full bg-cbox-accent/15 text-cbox-accent flex items-center justify-center">
+                      <Forward className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                )}
+
+                {isOwn && onEdit && !message.mediaKind && !poll && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftText(message.content);
+                      setEditing(true);
+                      setShowActions(false);
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-cbox-surface/60 transition"
+                  >
+                    <span>Edit Message</span>
+                    <span className="h-7 w-7 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+                      <Pencil className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                )}
+
+                {isOwn && onDelete && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDelete();
+                      setShowActions(false);
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between text-cbox-danger hover:bg-cbox-danger/10 transition"
+                  >
+                    <span>Delete Message</span>
+                    <span className="h-7 w-7 rounded-full bg-cbox-danger/15 text-cbox-danger flex items-center justify-center">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          </>
         )}
       </div>
 

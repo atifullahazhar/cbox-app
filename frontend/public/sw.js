@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cbox-shell-cb26-v7';
+const CACHE_NAME = 'cbox-shell-cb26-v8';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
