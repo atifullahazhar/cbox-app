@@ -1,8 +1,6 @@
-const CACHE_NAME = 'cbox-shell-v1';
+const CACHE_NAME = 'cbox-shell-cb26';
 const SHELL_ASSETS = [
   '/',
-  '/index.html',
-  '/offline.html',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -10,7 +8,7 @@ const SHELL_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
   );
   self.skipWaiting();
 });
@@ -28,37 +26,23 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Never cache private API responses, authenticated media, or Socket.IO handshakes
+  // Never intercept API, authenticated media, or Socket.IO
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/')) {
     return;
   }
 
-  // Navigation requests: network-first with offline.html fallback
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request).catch(async () => {
-        const cachedIndex = await caches.match('/index.html');
-        return cachedIndex || caches.match('/offline.html');
-      })
-    );
-    return;
-  }
-
-  // Static shell assets: stale-while-revalidate
+  // Always network-first for HTML, JS, CSS so new deployments never cause blank pages
   if (request.method === 'GET' && url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((response) => {
-            if (response && response.status === 200 && response.type === 'basic') {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-          .catch(() => cached);
-        return cached || networkFetch;
-      })
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
     );
   }
 });

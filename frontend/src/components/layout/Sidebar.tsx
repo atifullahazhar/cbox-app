@@ -54,7 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside
       aria-label="Primary navigation"
-      className="hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:w-64 border-r border-cbox-border bg-cbox-surface z-30"
+      className="hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:w-64 border-r border-cbox-border/80 cb-apple-glass-card z-30"
     >
       <div className="px-5 py-5 border-b border-cbox-border flex items-center justify-between gap-2">
         <CboxLogo size={30} />

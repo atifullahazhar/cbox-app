@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Camera,
   Eye,
@@ -48,6 +48,8 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onPickAvatar,
   onPickBanner,
 }) => {
+  const [bannerErr, setBannerErr] = useState(false);
+  useEffect(() => { setBannerErr(false); }, [user.bannerUrl]);
   const frameCls = getAvatarFrameClass(user.avatarFrame);
   const xpVal = user.xp ?? 0;
   const lvl = user.level ?? 1;
@@ -58,16 +60,17 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   return (
     <section className="relative rounded-3xl cb-bento-card overflow-hidden">
       {/* Wide Customizable Banner + CB2.1 Profile Effect Overlay */}
-      <div className="relative h-40 sm:h-52 w-full bg-gradient-to-r from-slate-900 via-sky-950 to-indigo-950 overflow-hidden">
-        {user.bannerUrl && (
+      <div className="relative h-36 sm:h-48 w-full bg-gradient-to-r from-sky-200 via-indigo-100 to-rose-100 overflow-hidden">
+        {user.bannerUrl && !bannerErr && (
           <img
             src={user.bannerUrl}
             alt="Profile banner"
+            onError={() => setBannerErr(true)}
             className="h-full w-full object-cover"
           />
         )}
         <ProfileEffectOverlay effect={user.profileEffect} />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-white/30 via-transparent to-transparent pointer-events-none" />
 
         <div className="absolute top-3 right-3 flex flex-wrap items-center justify-end gap-1.5">
           <button
@@ -82,7 +85,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenCustomize}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-cbox-accent/90 hover:bg-cbox-accent text-slate-950 text-xs font-bold backdrop-blur-md transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-cbox-accent hover:bg-cbox-accent-hover text-white text-xs font-bold backdrop-blur-md transition"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Customize
@@ -111,9 +114,9 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 
       {/* Avatar + Mood Status + Stats Row */}
       <div className="px-5 sm:px-6 pb-6">
-        <div className="flex flex-wrap items-end justify-between gap-4 -mt-12 sm:-mt-14 mb-3">
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4 -mt-12 sm:-mt-14 mb-3">
           <div className="relative flex items-end gap-3">
-            <div className={`relative rounded-full p-1 ${frameCls || 'bg-cbox-surface'}`}>
+            <div className={`relative rounded-full p-1 shadow-[0_0_22px_rgba(0,122,255,0.32)] ${frameCls || 'bg-gradient-to-tr from-sky-400 via-blue-500 to-indigo-500'}`}>
               <div className="rounded-full bg-cbox-surface p-0.5">
                 <Avatar src={user.avatarUrl} name={user.primaryNickname} size="xl" />
               </div>
@@ -121,7 +124,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                 type="button"
                 onClick={onPickAvatar}
                 title="Change profile photo"
-                className="absolute bottom-1 right-1 h-8 w-8 rounded-full bg-cbox-accent text-slate-950 flex items-center justify-center shadow-lg hover:opacity-90 transition"
+                className="absolute bottom-1 right-1 h-8 w-8 rounded-full bg-cbox-accent text-white flex items-center justify-center shadow-lg hover:opacity-90 transition"
               >
                 <Camera className="h-4 w-4" />
               </button>

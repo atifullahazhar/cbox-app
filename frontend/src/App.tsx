@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { NavSection, NotificationItem, ProfileStats, SafeUser, WhatsNewInfo } from './types';
 import type { ThemeKey } from './lib/themes';
 import { apiFetch } from './lib/api';
@@ -14,10 +14,38 @@ import { AuthScreen } from './screens/AuthScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { UserProfileModal } from './components/profile/UserProfileModal';
 import { CommandPaletteModal, NotificationsModal, ReportBugModal, WhatsNewModal } from './components/ui/RankBadge';
-const ChatScreen = React.lazy(() => import('./screens/ChatScreen').then((m) => ({ default: m.ChatScreen })));
-const PostsScreen = React.lazy(() => import('./screens/PostsScreen').then((m) => ({ default: m.PostsScreen })));
-const CommunitiesScreen = React.lazy(() => import('./screens/CommunitiesScreen').then((m) => ({ default: m.CommunitiesScreen })));
-const DeveloperSpaceScreen = React.lazy(() => import('./screens/DeveloperSpaceScreen').then((m) => ({ default: m.DeveloperSpaceScreen })));
+import { ChatScreen } from './screens/ChatScreen';
+import { PostsScreen } from './screens/PostsScreen';
+import { CommunitiesScreen } from './screens/CommunitiesScreen';
+import { DeveloperSpaceScreen } from './screens/DeveloperSpaceScreen';
+
+class ScreenErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; message: string }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Something went wrong.' };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-6 rounded-3xl cb-bento-card text-center space-y-3">
+          <p className="text-sm font-bold text-cbox-text">Could not display this view</p>
+          <p className="text-xs text-cbox-muted">{this.state.message}</p>
+          <button
+            type="button"
+            onClick={() => { this.setState({ hasError: false, message: '' }); window.location.reload(); }}
+            className="px-4 py-2 rounded-xl bg-cbox-accent text-white text-xs font-bold"
+          >
+            Reload App
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export const App: React.FC = () => {
   const [user, setUser] = useState<SafeUser | null>(null);
@@ -49,8 +77,15 @@ export const App: React.FC = () => {
   const isOnline = useOnlineStatus();
   const { canInstall, isInstalled, triggerInstall } = usePwaInstall();
 
+  useEffect(() => {
+    if (!localStorage.getItem('cbox_cb26_theme_migrated')) {
+      localStorage.setItem('chatterbox_theme_key', 'crystal-glass');
+      localStorage.setItem('cbox_cb26_theme_migrated', '1');
+    }
+  }, []);
+
   const activeThemeKey: ThemeKey =
-    (user?.themeKey as ThemeKey) ||
+    ((user?.themeKey && user.themeKey !== 'midnight-neon' ? user.themeKey : null) as ThemeKey) ||
     (localStorage.getItem('chatterbox_theme_key') as ThemeKey) ||
     'crystal-glass';
 
@@ -376,7 +411,7 @@ export const App: React.FC = () => {
               />
             )}
 
-            <Suspense fallback={<LoadingSkeleton variant="card" rows={3} />}>
+            <ScreenErrorBoundary>
             {activeNav === 'chat' && (
               <ChatScreen
                 currentUser={user}
@@ -400,7 +435,7 @@ export const App: React.FC = () => {
             {activeNav === 'communities' && <CommunitiesScreen currentUser={user} onNotify={notify} />}
 
             {activeNav === 'developer' && user.role === 'DEVELOPER' && <DeveloperSpaceScreen />}
-            </Suspense>
+            </ScreenErrorBoundary>
           </AppShell>
         </div>
       )}

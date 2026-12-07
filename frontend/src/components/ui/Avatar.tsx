@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface AvatarProps {
   src?: string | null;
@@ -29,20 +29,27 @@ export const Avatar: React.FC<AvatarProps> = ({
   online,
   className = '',
 }) => {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [src]);
+
+  const showImg = Boolean(src) && !imgError;
+
   return (
     <div className={`relative inline-flex shrink-0 ${className}`}>
-      {src ? (
+      {showImg ? (
         <img
-          loading="lazy"
-          decoding="async"
-          src={src}
+          src={src!}
           alt={`${name}'s avatar`}
+          onError={() => setImgError(true)}
           className={`${SIZE_CLASSES[size]} rounded-full object-cover border border-cbox-border bg-cbox-elevated`}
         />
       ) : (
         <div
           aria-label={`${name} avatar`}
-          className={`${SIZE_CLASSES[size]} rounded-full flex items-center justify-center font-semibold bg-gradient-to-br from-cbox-accent/25 to-cbox-violet/25 text-cbox-text border border-cbox-border`}
+          className={`${SIZE_CLASSES[size]} rounded-full flex items-center justify-center font-bold bg-gradient-to-br from-cbox-accent/25 to-cbox-violet/25 text-cbox-text border border-cbox-border`}
         >
           {initialsFrom(name)}
         </div>
