@@ -40,7 +40,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-3 left-4 right-4 z-30 rounded-full cb-bento-card shadow-[0_12px_36px_rgba(15,23,42,0.14)] px-2 py-2"
+      className="md:hidden fixed bottom-3 left-3.5 right-3.5 z-30 rounded-full cb-apple-glass-card shadow-[0_14px_40px_rgba(15,23,42,0.14)] px-2 py-1.5"
     >
       <div className="flex items-center justify-around">
         {items.map((item) => {
@@ -52,8 +52,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               onClick={() => onNavigate(item.id)}
               aria-current={isActive ? 'page' : undefined}
               title={item.label}
-              className={`relative flex flex-col items-center justify-center gap-0.5 min-w-[48px] py-1 px-2 rounded-full transition ${
-                isActive ? 'text-cbox-accent' : 'text-cbox-muted hover:text-cbox-text'
+              className={`relative flex flex-col items-center justify-center gap-0.5 min-w-[54px] py-1.5 px-2.5 rounded-full transition-all duration-200 ${
+                isActive ? 'bg-cbox-accent/12 text-cbox-accent scale-[1.03]' : 'text-cbox-muted hover:text-cbox-text'
               }`}
             >
               <span className="relative">

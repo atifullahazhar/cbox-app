@@ -141,7 +141,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   }
 
   return (
-    <article className="rounded-2xl border border-cbox-border bg-cbox-surface overflow-hidden shadow-soft">
+    <article className="rounded-3xl cb-bento-card overflow-hidden shadow-soft">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-4 py-3.5">
         <button

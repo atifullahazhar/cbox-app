@@ -22,6 +22,10 @@ import {
   Users,
   X,
   XCircle,
+  Image,
+  Calendar,
+  MessageSquare,
+  Sparkles,
 } from 'lucide-react';
 import type { SafetyReportItem } from '../types';
 import { CHATTERBOX_THEMES } from '../lib/themes';
@@ -338,42 +342,52 @@ export const DeveloperSpaceScreen: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Command Center Header */}
-      <div className="rounded-2xl border border-cbox-violet/40 bg-cbox-surface p-5 shadow-soft space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Translucent VisionOS Command Center Header */}
+      <div className="relative overflow-hidden rounded-3xl cb-bento-card p-5 space-y-4">
+        <div className="pointer-events-none absolute -top-12 -right-12 h-36 w-36 rounded-full bg-gradient-to-br from-cbox-accent/25 via-cbox-violet/20 to-transparent blur-2xl" />
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-cbox-violet/15 text-cbox-violet flex items-center justify-center">
+            <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-cbox-accent to-cbox-violet text-white shadow-md flex items-center justify-center shrink-0">
               <Terminal className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-cbox-text">Chatterbox CB2.6 · Developer Control</h1>
-              <p className="text-xs text-cbox-muted">
-                Admin command center for @{data.account.username} · Private 1:1 DMs remain strictly isolated
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-cbox-text">Developer Control</h1>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                  <ShieldCheck className="h-3 w-3" /> {data.accessStatus}
+                </span>
+              </div>
+              <p className="text-xs text-cbox-muted mt-0.5">
+                @{data.account.username} · CB2.6 Live Telemetry · Private DMs stay strictly isolated
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-cbox-success/15 text-cbox-success border border-cbox-success/30">
-            <ShieldCheck className="h-3.5 w-3.5" /> {data.accessStatus}
-          </span>
+          <button
+            type="button"
+            onClick={loadAll}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cbox-surface/70 border border-cbox-border/70 text-xs font-semibold text-cbox-text hover:border-cbox-accent transition"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-cbox-accent" /> Refresh
+          </button>
         </div>
 
         {statusMsg && (
-          <div className="p-2.5 rounded-xl bg-cbox-accent/15 border border-cbox-accent/40 text-xs font-semibold text-cbox-text">
-            {statusMsg}
+          <div className="p-2.5 rounded-2xl bg-cbox-accent/15 border border-cbox-accent/35 text-xs font-semibold text-cbox-text animate-fade-slide">
+            ✨ {statusMsg}
           </div>
         )}
 
-        {/* Structured Section Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-1">
+        {/* Smooth Horizontal Glass Pill Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 -mx-1 px-1">
           {navTabs.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
                 tab === t.id
-                  ? 'bg-cbox-violet text-white shadow'
-                  : 'bg-cbox-elevated/60 text-cbox-muted hover:text-cbox-text'
+                  ? 'cb-cobalt-bubble'
+                  : 'bg-cbox-surface/65 border border-cbox-border/60 text-cbox-muted hover:text-cbox-text hover:bg-cbox-surface/90'
               }`}
             >
               {t.icon} {t.label}
@@ -384,48 +398,76 @@ export const DeveloperSpaceScreen: React.FC = () => {
 
       {/* ===================== TAB 1: OVERVIEW & OPS ===================== */}
       {tab === 'overview' && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             {[
-              { label: 'Total Users', val: data.telemetry.totalUsers },
-              { label: 'Active Sessions', val: data.telemetry.activeSessions },
-              { label: 'Posts', val: data.telemetry.totalPosts },
-              { label: 'Official Events', val: data.telemetry.totalEvents },
-              { label: 'Groups', val: data.telemetry.totalGroups },
-              { label: 'Open Reports', val: data.telemetry.openReports },
-              { label: 'Safety Filter Blocks', val: data.telemetry.safetyBlocksCount },
-              { label: 'Persistent DB Media', val: `${data.telemetry.mediaMb} MB (${data.telemetry.mediaCount})` },
+              { label: 'Total Users', val: data.telemetry.totalUsers, icon: <Users className="h-4 w-4" />, tone: 'bg-sky-500/15 text-sky-500' },
+              { label: 'Active Sessions', val: data.telemetry.activeSessions, icon: <Activity className="h-4 w-4" />, tone: 'bg-emerald-500/15 text-emerald-500' },
+              { label: 'Posts', val: data.telemetry.totalPosts, icon: <Image className="h-4 w-4" />, tone: 'bg-violet-500/15 text-violet-500' },
+              { label: 'Official Events', val: data.telemetry.totalEvents, icon: <Calendar className="h-4 w-4" />, tone: 'bg-amber-500/15 text-amber-500' },
+              { label: 'Groups', val: data.telemetry.totalGroups, icon: <MessageSquare className="h-4 w-4" />, tone: 'bg-indigo-500/15 text-indigo-500' },
+              { label: 'Open Reports', val: data.telemetry.openReports, icon: <Flag className="h-4 w-4" />, tone: 'bg-rose-500/15 text-rose-500' },
+              { label: 'Safety Blocks', val: data.telemetry.safetyBlocksCount, icon: <ShieldAlert className="h-4 w-4" />, tone: 'bg-orange-500/15 text-orange-500' },
+              { label: 'DB Media', val: `${data.telemetry.mediaMb} MB`, sub: `${data.telemetry.mediaCount} files`, icon: <Database className="h-4 w-4" />, tone: 'bg-cyan-500/15 text-cyan-500' },
             ].map((k) => (
-              <div key={k.label} className="p-3.5 rounded-2xl bg-cbox-surface border border-cbox-border">
-                <span className="text-[11px] text-cbox-muted block">{k.label}</span>
-                <strong className="text-lg font-bold text-cbox-text">{k.val}</strong>
+              <div key={k.label} className="p-3.5 rounded-3xl cb-bento-card flex flex-col justify-between gap-2.5 hover:-translate-y-0.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-cbox-muted">{k.label}</span>
+                  <span className={`h-8 w-8 rounded-2xl flex items-center justify-center shrink-0 ${k.tone}`}>
+                    {k.icon}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <strong className="text-xl font-extrabold tracking-tight tabular-nums text-cbox-text">{k.val}</strong>
+                  {'sub' in k && k.sub && <span className="text-[10px] font-semibold text-cbox-muted">({k.sub})</span>}
+                </div>
               </div>
             ))}
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-cbox-text flex items-center gap-2">
-                <Database className="h-4 w-4 text-cbox-accent" /> System Diagnostics &amp; Maintenance
+            <div className="rounded-3xl cb-bento-card p-5 space-y-3.5">
+              <h2 className="text-sm font-bold text-cbox-text flex items-center gap-2">
+                <span className="h-7 w-7 rounded-xl bg-cbox-accent/15 text-cbox-accent flex items-center justify-center">
+                  <Database className="h-4 w-4" />
+                </span>
+                System Diagnostics &amp; Maintenance
               </h2>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={runDbProbe} className="px-3.5 py-2 rounded-xl bg-cbox-accent text-slate-950 font-bold text-xs">
+                <button type="button" onClick={runDbProbe} className="px-4 py-2 rounded-full cb-cobalt-bubble font-bold text-xs">
                   Ping PostgreSQL {dbPingMs !== null ? `(${dbPingMs}ms)` : ''}
                 </button>
-                <button type="button" onClick={runOrphanCleanup} className="px-3.5 py-2 rounded-xl border border-cbox-border text-xs font-semibold text-cbox-text">
+                <button type="button" onClick={runOrphanCleanup} className="px-4 py-2 rounded-full bg-cbox-surface/75 border border-cbox-border/80 text-xs font-semibold text-cbox-text hover:border-cbox-accent transition">
                   Clean Orphan Media
                 </button>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-2.5">
-              <h2 className="text-sm font-semibold text-cbox-text">Theme Adoption Analytics</h2>
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {data.themeStats.map((t) => (
-                  <span key={t.themeKey} className="px-2.5 py-1 rounded-full bg-cbox-elevated border border-cbox-border">
-                    {t.themeKey}: <strong>{t.count}</strong>
-                  </span>
-                ))}
+            <div className="rounded-3xl cb-bento-card p-5 space-y-3">
+              <h2 className="text-sm font-bold text-cbox-text flex items-center gap-2">
+                <span className="h-7 w-7 rounded-xl bg-cbox-violet/15 text-cbox-violet flex items-center justify-center">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                Theme Adoption Analytics
+              </h2>
+              <div className="space-y-2 text-xs">
+                {(() => {
+                  const total = Math.max(1, data.themeStats.reduce((a, b) => a + b.count, 0));
+                  return data.themeStats.map((t) => {
+                    const pct = Math.round((t.count / total) * 100);
+                    return (
+                      <div key={t.themeKey} className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-semibold text-cbox-text">{t.themeKey}</span>
+                          <span className="text-cbox-muted font-bold">{t.count} ({pct}%)</span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-cbox-elevated/80 overflow-hidden">
+                          <div className="h-full rounded-full bg-gradient-to-r from-cbox-accent to-cbox-violet" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
               </div>
             </div>
           </div>
@@ -475,7 +517,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
                         ? 'bg-cbox-elevated text-cbox-muted'
                         : 'bg-amber-500/20 text-amber-400';
                 return (
-                  <div key={bug.id} className="rounded-2xl border border-cbox-border bg-cbox-surface p-4 space-y-2.5">
+                  <div key={bug.id} className="rounded-3xl cb-bento-card p-4 space-y-2.5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -521,7 +563,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
       {tab === 'safety' && (
         <div className="space-y-5">
           <div className="grid lg:grid-cols-2 gap-4">
-            <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
+            <section className="rounded-3xl cb-bento-card p-5 space-y-3">
               <h2 className="text-sm font-semibold text-cbox-text flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-cbox-danger" /> Dynamic Word &amp; Domain Blocker
               </h2>
@@ -547,7 +589,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
+            <section className="rounded-3xl cb-bento-card p-5 space-y-3">
               <h2 className="text-sm font-semibold text-cbox-text">NSFW Filter Sensitivity</h2>
               <div className="grid grid-cols-3 gap-2 text-xs">
                 {(['strict', 'balanced', 'relaxed'] as const).map((level) => (
@@ -579,7 +621,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
             </section>
           </div>
 
-          <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
+          <section className="rounded-3xl cb-bento-card p-5 space-y-3">
             <h2 className="text-sm font-semibold text-cbox-text flex items-center gap-2">
               <Flag className="h-4 w-4 text-cbox-danger" /> Safety Reports Queue ({reports.filter((r) => r.status === 'OPEN').length} open)
             </h2>
@@ -608,7 +650,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
             )}
           </section>
 
-          <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
+          <section className="rounded-3xl cb-bento-card p-5 space-y-3">
             <h2 className="text-sm font-semibold text-cbox-text">Public Feed Live Takedown</h2>
             {data.publicPosts.length === 0 ? (
               <p className="text-xs text-cbox-muted">No public posts right now.</p>
@@ -635,7 +677,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
       {tab === 'platform' && (
         <div className="space-y-5">
           
-          <div className="rounded-2xl border border-cbox-border bg-cbox-surface p-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-3xl cb-bento-card p-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-bold text-cbox-text">🎉 Live Celebration Confetti (CB2.6)</h3>
               <p className="text-[11px] text-cbox-muted">Trigger a confetti celebration for all active Chatterbox users!</p>
@@ -652,7 +694,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
             </button>
           </div>
 
-<div className="rounded-2xl border border-cbox-border bg-cbox-surface p-4 space-y-3">
+<div className="rounded-3xl cb-bento-card p-4 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-cbox-accent">✨ What&apos;s New Popup Editor</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input value={wnVersion} onChange={(e) => setWnVersion(e.target.value)} placeholder="Version (CB2.6)" className="rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
@@ -676,7 +718,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
           </div>
 
           <div className="grid lg:grid-cols-2 gap-4">
-            <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
+            <section className="rounded-3xl cb-bento-card p-5 space-y-3">
               <h2 className="text-sm font-semibold text-cbox-text flex items-center gap-2">
                 <Megaphone className="h-4 w-4 text-cbox-accent" /> Global System Announcement
               </h2>
@@ -700,7 +742,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
+            <section className="rounded-3xl cb-bento-card p-5 space-y-3">
               <h2 className="text-sm font-semibold text-cbox-text">Live Feature Flags &amp; Emergency Switches</h2>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 {(
@@ -732,7 +774,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
           </div>
 
           <div className="grid lg:grid-cols-2 gap-4">
-            <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
+            <section className="rounded-3xl cb-bento-card p-5 space-y-3">
               <h2 className="text-sm font-semibold text-cbox-text">Default Theme &amp; Upload Limit</h2>
               <div className="grid sm:grid-cols-2 gap-3 text-xs">
                 <div className="space-y-1">
@@ -761,7 +803,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
+            <section className="rounded-3xl cb-bento-card p-5 space-y-3">
               <h2 className="text-sm font-semibold text-cbox-text">Reserved Usernames Registry</h2>
               <form onSubmit={addReserved} className="flex gap-2">
                 <input
@@ -790,7 +832,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
 
       {/* ===================== TAB 4: USERS & SECURITY ===================== */}
       {tab === 'users' && (
-        <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-4">
+        <section className="rounded-3xl cb-bento-card p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-cbox-text">User Directory &amp; Governance</h2>
             <div className="relative w-full sm:w-64">
@@ -854,7 +896,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
       {/* ===================== TAB 5: INBOX & AUDIT ===================== */}
       {tab === 'inbox' && (
         <div className="space-y-5">
-          <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
+          <section className="rounded-3xl cb-bento-card p-5 space-y-3">
             <h2 className="text-sm font-semibold text-cbox-text flex items-center gap-2">
               <Inbox className="h-4 w-4 text-cbox-accent" /> User Feedback &amp; Bug Inbox ({data.feedbackInbox.length})
             </h2>
@@ -876,7 +918,7 @@ export const DeveloperSpaceScreen: React.FC = () => {
             )}
           </section>
 
-          <section className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 space-y-3">
+          <section className="rounded-3xl cb-bento-card p-5 space-y-3">
             <h2 className="text-sm font-semibold text-cbox-text flex items-center gap-2">
               <Activity className="h-4 w-4 text-cbox-accent" /> Immutable Developer Audit Trail
             </h2>

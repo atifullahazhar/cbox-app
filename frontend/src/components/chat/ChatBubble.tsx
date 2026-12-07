@@ -150,11 +150,11 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
   const radiusClass = isDeleted
     ? 'rounded-2xl'
     : isOwn
-      ? `${isFirstInGroup ? 'rounded-t-[20px]' : 'rounded-tl-[20px] rounded-tr-[6px]'} ${
-          isLastInGroup ? 'rounded-bl-[20px] rounded-br-[4px]' : 'rounded-bl-[20px] rounded-br-[6px]'
+      ? `${isFirstInGroup ? 'rounded-t-[22px]' : 'rounded-tl-[22px] rounded-tr-[7px]'} ${
+          isLastInGroup ? 'rounded-bl-[22px] rounded-br-[5px]' : 'rounded-bl-[22px] rounded-br-[7px]'
         }`
-      : `${isFirstInGroup ? 'rounded-t-[20px]' : 'rounded-tr-[20px] rounded-tl-[6px]'} ${
-          isLastInGroup ? 'rounded-br-[20px] rounded-bl-[4px]' : 'rounded-br-[20px] rounded-bl-[6px]'
+      : `${isFirstInGroup ? 'rounded-t-[22px]' : 'rounded-tr-[22px] rounded-tl-[7px]'} ${
+          isLastInGroup ? 'rounded-br-[22px] rounded-bl-[5px]' : 'rounded-br-[22px] rounded-bl-[7px]'
         }`;
 
   const poll = !isDeleted && message.content ? parsePollMessage(message.content) : null;
@@ -162,7 +162,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
 
   const inlineMeta = (
     <span
-      className={`inline-flex items-center gap-1 text-[10px] leading-none select-none shrink-0 ml-2 translate-y-[2px] ${
+      className={`inline-flex items-center gap-1 text-[10px] leading-none select-none shrink-0 ml-auto pl-2.5 pt-0.5 translate-y-[1px] ${
         isOwn ? 'text-white/75' : 'text-cbox-muted/85'
       }`}
     >
@@ -182,7 +182,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
 
   return (
     <div
-      className={`group flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${isFirstInGroup ? 'mt-2.5' : 'mt-0.5'}`}
+      className={`group cb-msg-in flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${isFirstInGroup ? 'mt-3' : 'mt-[3px]'}`}
       onMouseEnter={() => setShowActions(true)}
       onMouseLeave={() => {
         setShowActions(false);
@@ -227,12 +227,12 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
         )}
 
         <div
-          className={`${radiusClass} px-3.5 py-2 text-[14.5px] leading-[1.42] break-words ${
+          className={`${radiusClass} px-3.5 py-2 text-[14px] leading-[1.38] tracking-[-0.01em] antialiased break-words ${
             isDeleted
               ? 'bg-cbox-elevated/55 text-cbox-muted italic border border-cbox-border/70 px-3 py-1.5 text-xs'
               : isOwn
                 ? 'relative cb-cobalt-bubble font-normal'
-                : 'relative cb-bento-card text-cbox-text font-normal'
+                : 'relative cb-incoming-bubble text-cbox-text font-normal'
           } ${message.deliveryState === 'FAILED' ? 'opacity-80 ring-1 ring-cbox-danger' : ''}`}
         >
           {heartPop && <span className="pointer-events-none absolute -top-3 right-2 text-xl cb-heart-burst">❤️</span>}
@@ -240,16 +240,21 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
           {/* Quoted Reply Preview */}
           {!isDeleted && message.replyTo && (
             <div
-              className={`mb-1.5 px-2.5 py-1 rounded-xl text-xs border-l-2 ${
+              className={`relative overflow-hidden mb-1.5 pl-3 pr-2.5 py-1.5 rounded-xl text-xs ${
                 isOwn
-                  ? 'bg-white/15 border-white/70 text-white/90'
-                  : 'bg-cbox-elevated/80 border-cbox-accent text-cbox-muted'
+                  ? 'bg-white/15 text-white/95'
+                  : 'bg-cbox-elevated/75 text-cbox-muted'
               }`}
             >
-              <span className="font-semibold block text-[11px]">
+              <span
+                className={`absolute left-0 inset-y-0 w-[3px] ${
+                  isOwn ? 'bg-white/85' : 'bg-cbox-accent'
+                }`}
+              />
+              <span className={`font-semibold block text-[11px] leading-tight ${isOwn ? 'text-white' : 'text-cbox-accent'}`}>
                 {message.replyTo.senderId === currentUserId ? 'You' : friendName}
               </span>
-              <span className="line-clamp-1 opacity-90">{message.replyTo.content}</span>
+              <span className="line-clamp-1 opacity-85 text-[11.5px] mt-0.5">{message.replyTo.content}</span>
             </div>
           )}
 
@@ -563,11 +568,13 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
           )}
         </div>
 
-        {/* Hover / Tap Floating Glass Action Bar */}
+        {/* Hover / Tap Floating Glass Action Bar (positioned cleanly above bubble for easy mobile tap) */}
         {!isDeleted && message.deliveryState !== 'SENDING' && message.deliveryState !== 'FAILED' && (
           <div
-            className={`relative flex items-center gap-0.5 px-1 py-0.5 rounded-full cb-bento-card transition-opacity ${
-              showActions || showPicker ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100'
+            className={`absolute -top-9 z-30 flex items-center gap-0.5 px-1.5 py-1 rounded-full cb-bento-card shadow-lg transition-all duration-150 ${
+              isOwn ? 'right-0' : 'left-0'
+            } ${
+              showActions || showPicker ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto focus-within:opacity-100'
             }`}
           >
             {onReact && (

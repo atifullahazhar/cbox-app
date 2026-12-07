@@ -53,7 +53,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       <div className="md:pl-64 flex-1 flex flex-col min-w-0">
         {/* Compact Sticky Mobile Top Bar */}
-        <header className="cb-mobile-topbar md:hidden sticky top-0 z-20 flex items-center justify-between gap-3 px-4 py-2.5 pt-safe cb-apple-glass-card border-b border-cbox-border/70">
+        <header className="cb-mobile-topbar md:hidden sticky top-2.5 z-20 mx-3 mt-2 flex items-center justify-between gap-2 px-3.5 py-2 rounded-full cb-apple-glass-card shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
           <div className="flex items-center gap-1.5"><CboxLogo size={26} /><span className="text-[11px] font-bold text-cbox-muted">CB2.6</span><span className="h-2 w-2 rounded-full bg-cbox-accent" /></div>
           <div className="flex items-center gap-1.5">
             {onToggleQuickTheme && (
@@ -61,7 +61,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={onToggleQuickTheme}
                 title="Switch Crystal Light / Midnight Glass"
-                className="p-1.5 rounded-xl bg-cbox-elevated/80 border border-cbox-border text-cbox-text"
+                className="h-8 w-8 rounded-full bg-cbox-surface/65 border border-cbox-border/60 text-cbox-text flex items-center justify-center hover:bg-cbox-surface/90 transition"
               >
                 <SunMoon className="h-4 w-4" />
               </button>
@@ -71,7 +71,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={onOpenNotifications}
                 title="Notifications"
-                className="relative p-1.5 rounded-xl bg-cbox-elevated/80 border border-cbox-border text-cbox-text"
+                className="relative h-8 w-8 rounded-full bg-cbox-surface/65 border border-cbox-border/60 text-cbox-text flex items-center justify-center hover:bg-cbox-surface/90 transition"
               >
                 <Bell className="h-4 w-4" />
                 {unreadNotifications > 0 && (
@@ -96,7 +96,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={onOpenInstallModal}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cbox-accent/15 text-cbox-accent border border-cbox-accent/30 text-xs font-semibold active:scale-95 transition"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cbox-accent/15 text-cbox-accent border border-cbox-accent/30 text-xs font-bold active:scale-95 transition"
               >
                 <Download className="h-3.5 w-3.5" />
                 Install App

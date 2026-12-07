@@ -350,7 +350,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
 
     return (
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cbox-border bg-cbox-surface px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl cb-bento-card px-4 py-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -407,7 +407,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
         {/* Discord-style 2-Pane Layout: Channels Sidebar + Active Text/VC Feed */}
         <div className="grid md:grid-cols-[220px_1fr] gap-3">
           {/* Channels Sidebar */}
-          <aside className="rounded-2xl border border-cbox-border bg-cbox-surface p-3 space-y-4">
+          <aside className="rounded-3xl cb-bento-card p-3 space-y-4">
             <div className="space-y-1">
               <div className="flex items-center justify-between px-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-cbox-muted">Text Channels</span>
@@ -594,7 +594,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
           </aside>
 
           {/* Active Text Channel Chat */}
-          <section className="flex flex-col h-[calc(100dvh-19rem)] min-h-[360px] md:h-[calc(100dvh-11rem)] rounded-2xl border border-cbox-border bg-cbox-surface overflow-hidden">
+          <section className="flex flex-col h-[calc(100dvh-19rem)] min-h-[360px] md:h-[calc(100dvh-11rem)] rounded-3xl cb-bento-card overflow-hidden">
             <header className="shrink-0 px-4 py-2.5 border-b border-cbox-border flex items-center justify-between">
               <div className="min-w-0">
                 <h2 className="text-sm font-bold text-cbox-text flex items-center gap-1">
@@ -618,7 +618,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                       <button type="button" onClick={() => setProfileUsername(m.sender.username)} className="shrink-0">
                         <Avatar src={m.sender.avatarUrl} name={m.sender.primaryNickname} size="sm" />
                       </button>
-                      <div className="min-w-0 max-w-[85%] bg-cbox-surface border border-cbox-border rounded-2xl rounded-tl-sm px-3.5 py-2 text-sm">
+                      <div className="min-w-0 max-w-[85%] cb-bento-card rounded-3xl rounded-tl-sm px-3.5 py-2 text-sm">
                         <div className="flex items-center gap-1.5 flex-wrap text-xs">
                           <button
                             type="button"
@@ -810,7 +810,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
   // ===================== COMMUNITIES DIRECTORY =====================
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-cbox-border bg-cbox-surface p-5 shadow-soft flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-3xl cb-bento-card p-5 shadow-soft flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-cbox-text flex items-center gap-2">
             <Compass className="h-5 w-5 text-cbox-accent" /> Communities
@@ -860,7 +860,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
                     key={c.id}
                     type="button"
                     onClick={() => openCommunity(c)}
-                    className="rounded-2xl border border-cbox-border bg-cbox-surface overflow-hidden text-left hover:border-cbox-accent transition"
+                    className="rounded-3xl cb-bento-card overflow-hidden text-left hover:border-cbox-accent transition"
                   >
                     <div className={`bg-gradient-to-r ${c.bannerGradient} p-4 text-white flex items-center justify-between`}>
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -884,7 +884,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
               <h2 className="text-xs font-bold uppercase tracking-wider text-cbox-muted">Discover Public Communities</h2>
               <div className="grid sm:grid-cols-2 gap-3">
                 {discover.map((c) => (
-                  <div key={c.id} className="rounded-2xl border border-cbox-border bg-cbox-surface p-4 flex items-center justify-between gap-3">
+                  <div key={c.id} className="rounded-3xl cb-bento-card p-4 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="text-2xl">{c.iconEmoji}</span>
                       <div className="min-w-0">
