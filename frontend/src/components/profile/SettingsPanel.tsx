@@ -300,8 +300,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         if (Notification.permission === 'granted') {
           const reg = await navigator.serviceWorker?.getRegistration();
           const body = notifPrefs.showPreview ? 'Real Web Push Notifications are active on this device!' : 'New Chatterbox alert (preview hidden)';
-          if (reg) await reg.showNotification('Chatterbox CB1.1 🔔', { body, icon: '/icons/icon-192.png' });
-          else new Notification('Chatterbox CB1.1 🔔', { body });
+          if (reg) await reg.showNotification('Chatterbox CB1.2 🔔', { body, icon: '/icons/icon-192.png' });
+          else new Notification('Chatterbox CB1.2 🔔', { body });
           onNotify('Test notification sent! 🔔', 'success');
           return;
         }
@@ -489,7 +489,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         { id: 'developer', label: 'Developer Access', sub: 'Verify developer key & tools', icon: <Terminal className="h-4 w-4" />, tone: 'bg-purple-500/15 text-purple-500' },
         { id: 'shortcuts', label: 'Keyboard Shortcuts', sub: 'Desktop navigation cheat sheet', icon: <Keyboard className="h-4 w-4" />, tone: 'bg-slate-500/15 text-cbox-muted' },
         { id: 'feedback', label: 'Send Feedback', sub: 'Suggest features or improvements', icon: <MessageSquarePlus className="h-4 w-4" />, tone: 'bg-teal-500/15 text-teal-500' },
-        { id: 'about', label: 'About Chatterbox CB1.1', sub: 'Version info & force PWA update', icon: <Info className="h-4 w-4" />, tone: 'bg-sky-500/15 text-sky-500' },
+        { id: 'about', label: 'About Chatterbox CB1.2', sub: 'Version info & force PWA update', icon: <Info className="h-4 w-4" />, tone: 'bg-sky-500/15 text-sky-500' },
       ],
     },
   ];
@@ -508,7 +508,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     developer: 'Developer Access',
     shortcuts: 'Keyboard Shortcuts',
     feedback: 'Send Feedback',
-    about: 'About Chatterbox CB1.1',
+    about: 'About Chatterbox CB1.2',
   };
 
   return (
@@ -969,12 +969,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   onChange={(e) => {
                     setTabCloak(e.target.value);
                     localStorage.setItem('cbox_tab_cloak', e.target.value);
-                    document.title = e.target.value === 'notes' ? 'Notes' : e.target.value === 'dashboard' ? 'Dashboard' : 'Chatterbox CB1.1';
+                    document.title = e.target.value === 'notes' ? 'Notes' : e.target.value === 'dashboard' ? 'Dashboard' : 'Chatterbox CB1.2';
                     onNotify('Browser tab title updated!', 'info');
                   }}
                   className="rounded-xl bg-cbox-elevated border border-cbox-border px-2.5 py-1 text-xs font-semibold text-cbox-text"
                 >
-                  <option value="default">Chatterbox CB1.1</option>
+                  <option value="default">Chatterbox CB1.2</option>
                   <option value="notes">Notes (Stealth)</option>
                   <option value="dashboard">Dashboard (Stealth)</option>
                 </select>
@@ -1222,12 +1222,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           </form>
         )}
 
-        {/* ===================== ABOUT CHATTERBOX CB1.1 ===================== */}
+        {/* ===================== ABOUT CHATTERBOX CB1.2 ===================== */}
         {view === 'about' && (
           <div className="rounded-3xl cb-bento-card p-5 text-center space-y-3">
             <Sparkles className="h-8 w-8 text-cbox-accent mx-auto" />
             <div>
-              <h3 className="text-sm font-extrabold text-cbox-text">Chatterbox CB1.1</h3>
+              <h3 className="text-sm font-extrabold text-cbox-text">Chatterbox CB1.2</h3>
               <p className="text-xs text-cbox-muted">Apple Glass 2.0 · 11 Animated Themes · Python Intelligence Engine</p>
             </div>
             <button

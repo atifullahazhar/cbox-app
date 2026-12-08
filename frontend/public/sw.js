@@ -1,5 +1,5 @@
-/* Chatterbox CB1.1 Service Worker — Network-First + Real Web Push Notifications */
-const CACHE_NAME = 'cbox-shell-cb11-v4';
+/* Chatterbox CB1.2 Service Worker — Network-First + Real Web Push Notifications */
+const CACHE_NAME = 'cbox-shell-cb12-v1';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let payload = { title: 'Chatterbox CB1.1', body: 'You have a new update!', url: '/', tag: 'cbox-general' };
+  let payload = { title: 'Chatterbox CB1.2', body: 'You have a new update!', url: '/', tag: 'cbox-general' };
   try {
     if (event.data) payload = { ...payload, ...event.data.json() };
   } catch {

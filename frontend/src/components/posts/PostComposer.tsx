@@ -19,6 +19,8 @@ export const PostComposer: React.FC<PostComposerProps> = ({ open, onClose, onCre
   const [caption, setCaption] = useState('');
   const [photoFilter, setPhotoFilter] = useState<'none' | 'contrast(1.18) saturate(1.3)' | 'sepia(0.28) saturate(1.25)' | 'hue-rotate(15deg) saturate(1.15)' | 'grayscale(1) contrast(1.1)' | 'brightness(1.08) saturate(1.2)'>('none');
   const [collabHandle, setCollabHandle] = useState('');
+  const [spoilerBlur, setSpoilerBlur] = useState(false);
+  const [aiCaptionBusy, setAiCaptionBusy] = useState(false);
   const [step, setStep] = useState<'compose' | 'audience'>('compose');
   const [audience, setAudience] = useState<PostAudience>('FRIENDS_ONLY');
   const [uploading, setUploading] = useState(false);
@@ -179,6 +181,42 @@ export const PostComposer: React.FC<PostComposerProps> = ({ open, onClose, onCre
             placeholder="Optional collab friend (@username)..."
             className="w-full rounded-xl bg-cbox-elevated/80 border border-cbox-border px-3 py-1.5 text-xs text-cbox-text"
           />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={aiCaptionBusy}
+              onClick={async () => {
+                setAiCaptionBusy(true);
+                try {
+                  let imageBase64: string | undefined;
+                  let imageMimeType: string | undefined;
+                  if (file) {
+                    imageMimeType = file.type || 'image/jpeg';
+                    imageBase64 = await new Promise<string>((resolve) => {
+                      const reader = new FileReader();
+                      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+                      reader.readAsDataURL(file);
+                    });
+                  }
+                  const r = await apiFetch<{ caption: string }>('/api/chat/ai/caption', {
+                    method: 'POST',
+                    body: JSON.stringify({ topic: caption, imageBase64, imageMimeType }),
+                  });
+                  if (r.caption) setCaption(r.caption);
+                } catch {} finally {
+                  setAiCaptionBusy(false);
+                }
+              }}
+              className="px-3 py-1.5 rounded-full bg-cbox-accent/15 text-cbox-accent border border-cbox-accent/30 text-[11px] font-bold hover:bg-cbox-accent/25 transition"
+            >
+              {aiCaptionBusy ? '✨ Generating…' : '✨ AI Auto Caption & #Tags'}
+            </button>
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-cbox-muted cursor-pointer">
+              <input type="checkbox" checked={spoilerBlur} onChange={(e) => setSpoilerBlur(e.target.checked)} />
+              Blur as Spoiler
+            </label>
+          </div>
+
 
           </label>
 

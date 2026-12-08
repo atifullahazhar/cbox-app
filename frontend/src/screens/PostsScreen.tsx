@@ -19,6 +19,8 @@ export const PostsScreen: React.FC<PostsScreenProps> = ({ onStatsChanged, onNoti
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [stories, setStories] = useState<StoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [feedFilter, setFeedFilter] = useState<'all' | 'trending' | 'friends' | 'saved'>('all');
+  const [activeTag, setActiveTag] = useState<string>('');
   const [activeHashtag, setActiveHashtag] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [profileUsername, setProfileUsername] = useState<string | null>(null);
@@ -98,6 +100,55 @@ export const PostsScreen: React.FC<PostsScreenProps> = ({ onStatsChanged, onNoti
         }
         onNotify={onNotify}
       />
+      {/* CB1.2 Smart Feed Tabs & Clickable #Hashtags */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {([
+            { id: 'all', label: '✨ For You' },
+            { id: 'trending', label: '🔥 Trending' },
+            { id: 'friends', label: '👥 Friends' },
+            { id: 'saved', label: '🔖 Saved' },
+          ] as const).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setFeedFilter(t.id)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${
+                feedFilter === t.id ? 'cb-cobalt-bubble border-transparent' : 'cb-bento-card text-cbox-muted hover:text-cbox-text'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {(() => {
+          const tags = Array.from(new Set(posts.flatMap((p) => (p.caption.match(/#[a-zA-Z0-9_]+/g) || [])))).slice(0, 8);
+          if (tags.length === 0) return null;
+          return (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {activeTag && (
+                <button type="button" onClick={() => setActiveTag('')} className="px-2.5 py-0.5 rounded-full bg-cbox-danger/15 text-cbox-danger text-[11px] font-bold">
+                  ✕ Clear
+                </button>
+              )}
+              {tags.map((tg) => (
+                <button
+                  key={tg}
+                  type="button"
+                  onClick={() => setActiveTag(activeTag === tg ? '' : tg)}
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition ${
+                    activeTag === tg ? 'bg-cbox-accent text-white border-cbox-accent' : 'bg-cbox-surface/70 border-cbox-border text-cbox-accent'
+                  }`}
+                >
+                  {tg}
+                </button>
+              ))}
+            </div>
+          );
+        })()}
+      </div>
+
+
 
       {loading ? (
         <LoadingSkeleton variant="card" rows={2} />

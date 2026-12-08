@@ -28,6 +28,7 @@ export const env = {
   internalAuthKey: process.env.INTERNAL_AUTH_KEY || 'chatterbox-local-internal-key',
   smsProvider: (process.env.SMS_PROVIDER || 'demo').toLowerCase(),
   vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '',
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
   developerAccessCode: process.env.DEVELOPER_ACCESS_CODE || '',
   developerCodeAllowDemo9Digit: parseBool(process.env.DEVELOPER_CODE_ALLOW_DEMO_9_DIGIT, false),
   allowBlockingDevelopers: parseBool(process.env.ALLOW_BLOCKING_DEVELOPERS, false),

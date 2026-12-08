@@ -1,6 +1,7 @@
 import { isStickerMessage, isCustomStickerMessage } from '../ui/RankBadge';
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { apiFetch } from '../../lib/api';
 import {
   RotateCcw,
   Clock,
@@ -89,6 +90,8 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
 }) => {
   const [showActions, setShowActions] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [translatedText, setTranslatedText] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState(message.content);
   const [speed, setSpeed] = useState<1 | 1.5 | 2>(1);
@@ -520,7 +523,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                   return (
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-end justify-between gap-x-1">
-                        <p className="whitespace-pre-wrap">{renderRichText(message.content)}</p>
+                        <div className="space-y-1"><p className="whitespace-pre-wrap">{renderRichText(message.content)}</p>{translatedText && <p className="text-xs opacity-90 italic border-t border-current/20 pt-1">🌐 {translatedText}</p>}</div>
                         {inlineMeta}
                       </div>
                       {urlMatch && domain && (
@@ -631,6 +634,32 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                     <span>{copied ? 'Copied!' : 'Copy'}</span>
                     <span className="h-6 w-6 rounded-full bg-slate-500/15 text-cbox-muted flex items-center justify-center">
                       {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                    </span>
+                  </button>
+                )}
+
+                {message.content && !poll && (
+                  <button
+                    type="button"
+                    disabled={translating}
+                    onClick={async () => {
+                      setTranslating(true);
+                      try {
+                        const r = await apiFetch<{ result: string }>('/api/chat/ai/transform', {
+                          method: 'POST',
+                          body: JSON.stringify({ text: message.content, mode: 'translate' }),
+                        });
+                        setTranslatedText(r.result);
+                      } catch {} finally {
+                        setTranslating(false);
+                        setShowActions(false);
+                      }
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center justify-between hover:bg-cbox-surface/65 transition"
+                  >
+                    <span>{translating ? 'Translating…' : 'Translate (AI)'}</span>
+                    <span className="h-6 w-6 rounded-full bg-violet-500/15 text-violet-500 flex items-center justify-center text-[11px]">
+                      🌐
                     </span>
                   </button>
                 )}

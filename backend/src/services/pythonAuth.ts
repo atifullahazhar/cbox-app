@@ -271,3 +271,89 @@ export async function pyDevTelemetryScore(params: {
     return { healthScore: 96, grade: 'A+', engagementPct, alerts: [] };
   }
 }
+
+
+// ---------------- CB1.2 GEMINI AI ENGINE (SERVER ENV ONLY, GRACEFUL FALLBACKS) ----------------
+
+export async function callGemini(
+  prompt: string,
+  imageBase64?: string,
+  imageMimeType?: string
+): Promise<string | null> {
+  const apiKey = env.geminiApiKey;
+  if (!apiKey) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+    if (imageBase64 && imageMimeType) {
+      const cleanB64 = imageBase64.replace(/^data:[^;]+;base64,/, '');
+      parts.push({ inline_data: { mime_type: imageMimeType, data: cleanB64 } });
+    }
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 320 },
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as any;
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    return typeof text === 'string' && text.trim() ? text.trim() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function aiAskAssistant(question: string): Promise<string> {
+  const out = await callGemini(
+    `You are ChatterAI inside Chatterbox CB1.2 social app. Answer concisely in 2-4 helpful sentences matching the user's language (English or Hinglish): ${question}`
+  );
+  return out || 'ChatterAI is ready! Add GEMINI_API_KEY in Render Environment Variables to unlock live AI replies.';
+}
+
+export async function aiSmartReplies(lastMessage: string): Promise<string[]> {
+  const out = await callGemini(
+    `Given this chat message: "${lastMessage.slice(0, 200)}"
+Suggest 3 very short, natural 2-5 word reply options (one per line, no numbering, match Hinglish/English tone).`
+  );
+  if (out) {
+    const lines = out.split(/
++/).map((l) => l.replace(/^[-*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 3);
+    if (lines.length >= 2) return lines;
+  }
+  return ['Sounds good! 🔥', 'Haan bilkul! 👍', 'Let me check ✨'];
+}
+
+export async function aiTransformText(text: string, mode: string): Promise<string> {
+  const instruction =
+    mode === 'translate'
+      ? `Translate this message clearly into natural English (or Hinglish if already English), returning only the translation: "${text}"`
+      : `Rewrite this message in a ${mode} tone, returning only the rewritten message: "${text}"`;
+  const out = await callGemini(instruction);
+  return out || text;
+}
+
+export async function aiGenerateCaption(topic: string, imageBase64?: string, imageMimeType?: string): Promise<string> {
+  const out = await callGemini(
+    `Write 1 catchy, aesthetic social post caption with 3 relevant #hashtags for this photo/topic${topic ? ` (${topic})` : ''}. Keep it under 180 characters, return only the caption.`,
+    imageBase64,
+    imageMimeType
+  );
+  return out || `Good vibes only ✨ #Chatterbox #Vibes #CB12`;
+}
+
+export async function aiGenerateBioOrNote(kind: 'bio' | 'note', vibe: string): Promise<string> {
+  const prompt =
+    kind === 'note'
+      ? `Write 1 short fun 24h status note under 45 characters with 1 emoji for vibe "${vibe || 'chill'}". Return only the note.`
+      : `Write 1 cool short social profile bio under 120 characters with 1-2 emojis for vibe "${vibe || 'creator'}". Return only the bio.`;
+  const out = await callGemini(prompt);
+  return out || (kind === 'note' ? '✨ vibing on Chatterbox' : 'Building cool things & vibing ✨');
+}

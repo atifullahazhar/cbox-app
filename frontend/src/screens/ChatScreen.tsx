@@ -418,6 +418,14 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         { method: 'POST', body: JSON.stringify({ content, clientTempId: tempId, replyToId: replyRef?.id }) }
       );
       setMessages((prev) => prev.map((m) => (m.id === tempId ? res.message : m)));
+      if (/^@ai\s+/i.test(content)) {
+        const q = content.replace(/^@ai\s+/i, '').trim();
+        apiFetch<{ reply: string }>('/api/chat/ai/ask', { method: 'POST', body: JSON.stringify({ prompt: q }) })
+          .then((aiRes) => {
+            if (aiRes.reply) onNotify(`🤖 ChatterAI: ${aiRes.reply}`, 'info');
+          })
+          .catch(() => {});
+      }
     } catch {
       setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, deliveryState: 'FAILED' } : m)));
     }
@@ -1508,9 +1516,23 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             placeholder="Share a quick thought (e.g. ☕ chai time)..."
             className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-sm text-cbox-text"
           />
-          <button type="submit" className="w-full py-2.5 rounded-full cb-cobalt-bubble text-xs font-bold">
-            Share Note (24h)
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const r = await apiFetch<{ result: string }>('/api/chat/ai/bio', { method: 'POST', body: JSON.stringify({ kind: 'note', vibe: myNoteInput || 'chill' }) });
+                  if (r.result) setMyNoteInput(r.result.slice(0, 60));
+                } catch {}
+              }}
+              className="px-3.5 py-2.5 rounded-full border border-cbox-border text-xs font-bold text-cbox-accent"
+            >
+              ✨ AI Idea
+            </button>
+            <button type="submit" className="flex-1 py-2.5 rounded-full cb-cobalt-bubble text-xs font-bold">
+              Share Note (24h)
+            </button>
+          </div>
         </form>
       </Modal>
 

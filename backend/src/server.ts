@@ -70,14 +70,14 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '4mb' }));
 app.use('/api', generalApiLimiter);
 
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'chatterbox-cb2',
-    version: '1.1.0',
+    version: '1.2.0',
     timestamp: new Date().toISOString(),
   });
 });
@@ -171,7 +171,7 @@ process.on('unhandledRejection', (reason) => {
 
 ensureSchemaUpToDate().finally(() => {
 httpServer.listen(env.port, () => {
-  console.log(`[Chatterbox CB1.1] Listening on port ${env.port} (${env.nodeEnv})`);
+  console.log(`[Chatterbox CB1.2] Listening on port ${env.port} (${env.nodeEnv})`);
 });
 });
 
@@ -186,7 +186,7 @@ setInterval(async () => {
 
 // CB2.7 Graceful Shutdown Handler (zero 502 spikes on Render redeploy)
 const gracefulShutdown = (signal: string) => {
-  console.log(`[Chatterbox CB1.1] Received ${signal}, draining connections...`);
+  console.log(`[Chatterbox CB1.2] Received ${signal}, draining connections...`);
   httpServer.close(() => {
     prisma.$disconnect().finally(() => process.exit(0));
   });

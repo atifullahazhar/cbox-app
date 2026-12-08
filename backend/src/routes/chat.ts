@@ -1,4 +1,4 @@
-import { pySummarizeChat, pyChatWrapped } from '../services/pythonAuth.js';
+import { pySummarizeChat, pyChatWrapped, aiAskAssistant, aiSmartReplies, aiTransformText, aiGenerateCaption, aiGenerateBioOrNote } from '../services/pythonAuth.js';
 import { assertSafeText, awardXp, pushNotification } from '../services/moderation.js';
 import { Router } from 'express';
 import multer from 'multer';
@@ -1053,4 +1053,52 @@ chatRouter.get('/conversations/:conversationId/wrapped', async (req: Authenticat
     'Friend'
   );
   res.json(wrapped);
+});
+
+
+// CB1.2 Gemini AI Endpoints (Server-Side Key Only)
+chatRouter.post('/ai/ask', async (req: AuthenticatedRequest, res) => {
+  const q = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 600) : '';
+  if (!q) {
+    res.status(400).json({ error: 'Ask ChatterAI a question.' });
+    return;
+  }
+  const reply = await aiAskAssistant(q);
+  res.json({ reply });
+});
+
+chatRouter.post('/ai/smart-replies', async (req: AuthenticatedRequest, res) => {
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 300) : '';
+  if (!text) {
+    res.json({ suggestions: ['Sounds good! 🔥', 'Haan bilkul! 👍', 'Let me check ✨'] });
+    return;
+  }
+  const suggestions = await aiSmartReplies(text);
+  res.json({ suggestions });
+});
+
+chatRouter.post('/ai/transform', async (req: AuthenticatedRequest, res) => {
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 800) : '';
+  const mode = typeof req.body?.mode === 'string' ? req.body.mode : 'translate';
+  if (!text) {
+    res.status(400).json({ error: 'Text is required.' });
+    return;
+  }
+  const result = await aiTransformText(text, mode);
+  res.json({ result });
+});
+
+chatRouter.post('/ai/caption', async (req: AuthenticatedRequest, res) => {
+  const topic = typeof req.body?.topic === 'string' ? req.body.topic.trim().slice(0, 120) : '';
+  const imageBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.slice(0, 2_500_000) : undefined;
+  const imageMimeType = typeof req.body?.imageMimeType === 'string' ? req.body.imageMimeType : undefined;
+  const caption = await aiGenerateCaption(topic, imageBase64, imageMimeType);
+  res.json({ caption });
+});
+
+chatRouter.post('/ai/bio', async (req: AuthenticatedRequest, res) => {
+  const kind = req.body?.kind === 'note' ? 'note' : 'bio';
+  const vibe = typeof req.body?.vibe === 'string' ? req.body.vibe.trim().slice(0, 60) : '';
+  const result = await aiGenerateBioOrNote(kind, vibe);
+  res.json({ result });
 });
