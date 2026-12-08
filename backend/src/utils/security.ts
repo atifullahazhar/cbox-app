@@ -101,7 +101,7 @@ export function verifyPhoneVerificationToken(token: string): string | null {
 
 /**
  * Server-side Developer Control access code verification.
- * Supports alphanumeric codes (6-32 chars, e.g. ATIF1234) configured in DEVELOPER_ACCESS_CODE env var.
+ * Supports alphanumeric codes (6-32 chars, e.g. DEV2026X) configured in DEVELOPER_ACCESS_CODE env var.
  * Never hardcoded in frontend source; compared in constant time; never logged.
  */
 export function verifyDeveloperAccessCode(submittedCode: string): {
