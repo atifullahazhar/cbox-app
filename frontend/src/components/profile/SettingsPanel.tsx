@@ -1003,7 +1003,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     type="button"
                     onClick={async () => {
                       await apiFetch('/api/profile/me/sessions/others', { method: 'DELETE' }).catch(() => {});
-                      setSessions((prev) => prev.filter((s) => s.current));
+                      setSessions((prev) => prev.filter((s) => s.isCurrent));
                       onNotify('Logged out of all other devices! 🔒', 'success');
                     }}
                     className="ml-2 px-2.5 py-0.5 rounded-full bg-cbox-danger/15 text-cbox-danger text-[10px] font-bold"
