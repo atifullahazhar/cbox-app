@@ -138,7 +138,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [newQr, setNewQr] = useState('');
 
   // Notifications
-  const [notifPrefs, setNotifPrefs] = useState(() => {
+  const [notifPrefs, setNotifPrefs] = useState<typeof DEFAULT_NOTIFS>(() => {
     try {
       return { ...DEFAULT_NOTIFS, ...JSON.parse(localStorage.getItem('cbox_notif_prefs') || '{}') };
     } catch {
