@@ -324,8 +324,7 @@ export async function aiSmartReplies(lastMessage: string): Promise<string[]> {
 Suggest 3 very short, natural 2-5 word reply options (one per line, no numbering, match Hinglish/English tone).`
   );
   if (out) {
-    const lines = out.split(/
-+/).map((l) => l.replace(/^[-*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 3);
+    const lines = out.split(/\r?\n+/).map((l) => l.replace(/^[-*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 3);
     if (lines.length >= 2) return lines;
   }
   return ['Sounds good! 🔥', 'Haan bilkul! 👍', 'Let me check ✨'];
