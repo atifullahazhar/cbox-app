@@ -99,6 +99,7 @@ export const App: React.FC = () => {
     document.documentElement.setAttribute('data-density', d);
     if (a) document.documentElement.setAttribute('data-accent', a);
     document.documentElement.setAttribute('data-battery-saver', b ? 'true' : 'false');
+    document.documentElement.setAttribute('data-high-contrast', localStorage.getItem('cbox_high_contrast') === 'true' ? 'true' : 'false');
 
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -128,7 +129,8 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    document.title = chatBadgeCount > 0 ? `(${chatBadgeCount}) Chatterbox CB1.1` : 'Chatterbox CB1.1 — Social Chat & Communities';
+    const cloak = localStorage.getItem('cbox_tab_cloak');
+    document.title = cloak === 'notes' ? 'Notes' : cloak === 'dashboard' ? 'Dashboard' : (chatBadgeCount > 0 ? `(${chatBadgeCount}) Chatterbox CB1.1` : 'Chatterbox CB1.1 — Social Chat & Communities');
     try {
       const nav = navigator as unknown as { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
       if (chatBadgeCount > 0 && nav.setAppBadge) nav.setAppBadge(chatBadgeCount).catch(() => {});
