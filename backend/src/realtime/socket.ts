@@ -44,6 +44,24 @@ export function emitToUser(userId: string, event: string, payload: unknown): voi
   ioInstance.to(`user:${userId}`).emit(event, payload);
 }
 
+export function broadcastGlobal(event: string, payload: unknown): void {
+  if (!ioInstance) return;
+  ioInstance.emit(event, payload);
+}
+
+export function emitToDevelopers(event: string, payload: unknown): void {
+  if (!ioInstance) return;
+  ioInstance.to('dev:control').emit(event, payload);
+}
+
+export function getOnlineUserCount(): number {
+  let count = 0;
+  for (const set of activeSocketsByUser.values()) {
+    if (set.size > 0) count += 1;
+  }
+  return count;
+}
+
 function broadcastVcRoom(channelId: string): void {
   if (!ioInstance) return;
   const room = vcRooms.get(channelId);
@@ -81,7 +99,7 @@ export function attachSocketServer(httpServer: HttpServer): Server {
 
       const session = await prisma.session.findUnique({
         where: { tokenHash: hashToken(rawToken) },
-        include: { user: { select: { id: true, usernameDisplay: true, primaryNickname: true } } },
+        include: { user: { select: { id: true, usernameDisplay: true, primaryNickname: true, role: true } } },
       });
 
       if (!session || session.revokedAt !== null || session.expiresAt <= new Date()) {
@@ -92,6 +110,7 @@ export function attachSocketServer(httpServer: HttpServer): Server {
       socket.data.username = session.user.usernameDisplay;
       socket.data.nickname = session.user.primaryNickname;
       socket.data.sessionId = session.id;
+      socket.data.role = session.user.role;
       return next();
     } catch {
       return next(new Error('Authentication failed'));
@@ -103,6 +122,7 @@ export function attachSocketServer(httpServer: HttpServer): Server {
     const username = (socket.data.username as string) || 'user';
     const nickname = (socket.data.nickname as string) || username;
     socket.join(`user:${userId}`);
+    if (socket.data.role === 'DEVELOPER') socket.join('dev:control');
 
     let sockets = activeSocketsByUser.get(userId);
     const wasOffline = !sockets || sockets.size === 0;

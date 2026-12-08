@@ -10,7 +10,10 @@ import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import { generalApiLimiter } from './middleware/rateLimits.js';
-import { attachSocketServer } from './realtime/socket.js';
+import { attachSocketServer, getOnlineUserCount } from './realtime/socket.js';
+import { requireAuth, type AuthenticatedRequest } from './middleware/auth.js';
+import { pyRankSearch } from './services/pythonAuth.js';
+import { getCelebrationState, getPlatformAnnouncement, getPlatformFeatureFlags, getWhatsNew } from './services/moderation.js';
 import { authRouter } from './routes/auth.js';
 import { profileRouter } from './routes/profile.js';
 import { friendsRouter } from './routes/friends.js';
@@ -77,8 +80,129 @@ app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'chatterbox-cb2',
-    version: '1.2.0',
+    version: '1.3.0',
     timestamp: new Date().toISOString(),
+  });
+});
+
+
+// CB1.3 Unified Cross-App Global Search (Users + Communities + Posts ranked by Python Intelligence)
+app.get('/api/search', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  if (q.length < 2) {
+    res.json({ users: [], communities: [], posts: [], rankedBy: 'python-intelligence' });
+    return;
+  }
+  const [users, communities, posts] = await Promise.all([
+    prisma.user.findMany({
+      where: {
+        isSuspended: false,
+        OR: [
+          { usernameDisplay: { contains: q, mode: 'insensitive' } },
+          { primaryNickname: { contains: q, mode: 'insensitive' } },
+        ],
+      },
+      select: {
+        id: true,
+        usernameDisplay: true,
+        primaryNickname: true,
+        isVerified: true,
+        avatarMediaId: true,
+        bio: true,
+        role: true,
+      },
+      take: 8,
+    }),
+    prisma.community.findMany({
+      where: {
+        OR: [
+          { name: { contains: q, mode: 'insensitive' } },
+          { description: { contains: q, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true, name: true, iconEmoji: true, description: true },
+      take: 6,
+    }),
+    prisma.post.findMany({
+      where: {
+        deletedAt: null,
+        audience: 'PUBLIC',
+        caption: { contains: q, mode: 'insensitive' },
+      },
+      select: {
+        id: true,
+        caption: true,
+        author: { select: { usernameDisplay: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 6,
+    }),
+  ]);
+
+  const rankItems = [
+    ...users.map((u) => ({
+      id: u.id,
+      kind: 'user',
+      text: u.primaryNickname,
+      subtext: u.usernameDisplay,
+      boost: u.isVerified ? 12 : 0,
+    })),
+    ...communities.map((c) => ({
+      id: c.id,
+      kind: 'community',
+      text: c.name,
+      subtext: c.description || '',
+      boost: 6,
+    })),
+    ...posts.map((p) => ({
+      id: p.id,
+      kind: 'post',
+      text: p.caption.slice(0, 120),
+      subtext: p.author.usernameDisplay,
+      boost: 3,
+    })),
+  ];
+
+  const ranked = await pyRankSearch(q, rankItems);
+  const rankMap = new Map(ranked.map((r, idx) => [`${r.kind}:${r.id}`, idx]));
+  const sortByRank = <T extends { id: string }>(arr: T[], kind: string) =>
+    [...arr].sort((a, b) => (rankMap.get(`${kind}:${a.id}`) ?? 999) - (rankMap.get(`${kind}:${b.id}`) ?? 999));
+
+  res.json({
+    users: sortByRank(users, 'user').map((u) => ({
+      id: u.id,
+      username: u.usernameDisplay,
+      primaryNickname: u.primaryNickname,
+      isVerified: u.isVerified,
+      avatarUrl: u.avatarMediaId ? `/api/media/${u.avatarMediaId}` : null,
+      role: u.role,
+    })),
+    communities: sortByRank(communities, 'community'),
+    posts: sortByRank(posts, 'post').map((p) => ({
+      id: p.id,
+      caption: p.caption,
+      authorUsername: p.author.usernameDisplay,
+    })),
+    rankedBy: 'python-intelligence',
+  });
+});
+
+// CB1.3 Unified 1-Shot Cross-App Sync Bootstrap
+app.get('/api/sync/bootstrap', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const userId = req.auth!.user.id;
+  const [unreadNotifications, pendingRequests] = await Promise.all([
+    prisma.notification.count({ where: { userId, isRead: false } }).catch(() => 0),
+    prisma.friendRequest.count({ where: { receiverId: userId, status: 'PENDING' } }).catch(() => 0),
+  ]);
+  res.json({
+    version: '1.3.0',
+    onlineUsers: getOnlineUserCount(),
+    unreadNotifications,
+    pendingRequests,
+    announcement: getPlatformAnnouncement(),
+    featureFlags: getPlatformFeatureFlags(),
+    whatsNew: getWhatsNew(),
+    ...getCelebrationState(),
   });
 });
 

@@ -130,7 +130,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const cloak = localStorage.getItem('cbox_tab_cloak');
-    document.title = cloak === 'notes' ? 'Notes' : cloak === 'dashboard' ? 'Dashboard' : (chatBadgeCount > 0 ? `(${chatBadgeCount}) Chatterbox CB1.2` : 'Chatterbox CB1.2 — Social Chat & Communities');
+    document.title = cloak === 'notes' ? 'Notes' : cloak === 'dashboard' ? 'Dashboard' : (chatBadgeCount > 0 ? `(${chatBadgeCount}) Chatterbox CB1.3` : 'Chatterbox CB1.3 — Social Chat & Communities');
     try {
       const nav = navigator as unknown as { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
       if (chatBadgeCount > 0 && nav.setAppBadge) nav.setAppBadge(chatBadgeCount).catch(() => {});
@@ -214,15 +214,27 @@ export const App: React.FC = () => {
         if (prefs.snoozeUntil && new Date(prefs.snoozeUntil).getTime() > Date.now()) return;
         if ('Notification' in window && Notification.permission === 'granted') {
           const body = prefs.showPreview ? (item.body || item.title) : 'New Chatterbox notification';
-          new Notification(item.title || 'Chatterbox CB1.2', { body, icon: '/icons/icon-192.png' });
+          new Notification(item.title || 'Chatterbox CB1.3', { body, icon: '/icons/icon-192.png' });
         }
       } catch {}
     };
+    const onPlatformState = (payload: { announcement?: string; maintenanceEndsAt?: string }) => {
+      if (typeof payload.announcement === 'string') setAnnouncement(payload.announcement);
+      if (typeof payload.maintenanceEndsAt === 'string') setMaintenanceEndsAt(payload.maintenanceEndsAt);
+    };
+    const onCelebrate = () => {
+      setConfettiOn(true);
+      window.setTimeout(() => setConfettiOn(false), 4500);
+    };
     socket.on('call:offer', onIncomingOffer);
     socket.on('notification:new', onNotif);
+    socket.on('platform:state_updated', onPlatformState);
+    socket.on('platform:celebrate', onCelebrate);
     return () => {
       socket.off('call:offer', onIncomingOffer);
       socket.off('notification:new', onNotif);
+      socket.off('platform:state_updated', onPlatformState);
+      socket.off('platform:celebrate', onCelebrate);
     };
   }, [user?.id]);
 
@@ -426,7 +438,7 @@ export const App: React.FC = () => {
           >
             {updateReady && (
               <div className="mb-3 px-4 py-2.5 rounded-2xl border border-cbox-success/40 bg-cbox-success/15 text-xs font-bold text-cbox-text flex items-center justify-between gap-2">
-                <span>🚀 New Chatterbox CB1.2 update ready!</span>
+                <span>🚀 New Chatterbox CB1.3 update ready!</span>
                 <button type="button" onClick={() => window.location.reload()} className="px-3 py-1 rounded-xl bg-cbox-success text-slate-950 text-[11px] font-bold">
                   Refresh Now
                 </button>

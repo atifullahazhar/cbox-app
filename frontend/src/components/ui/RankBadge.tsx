@@ -1048,7 +1048,7 @@ export const CommandPaletteModal: React.FC<{
       return;
     }
     const t = window.setTimeout(() => {
-      apiFetch<typeof liveResults>(`/api/profile/search-all?q=${encodeURIComponent(q.trim())}`)
+      apiFetch<typeof liveResults>(`/api/search?q=${encodeURIComponent(q.trim())}`)
         .then((r) => setLiveResults(r))
         .catch(() => {});
     }, 220);
@@ -1075,7 +1075,7 @@ export const CommandPaletteModal: React.FC<{
           placeholder="Search users, communities, posts, or commands..."
           className="w-full rounded-2xl bg-cbox-elevated border border-cbox-border px-3.5 py-2.5 text-xs text-cbox-text focus:outline-none focus:border-cbox-accent"
         />
-                {(liveResults.users.length > 0 || liveResults.communities.length > 0) && (
+                {(liveResults.users.length > 0 || liveResults.communities.length > 0 || liveResults.posts.length > 0) && (
           <div className="space-y-2 pb-2 border-b border-cbox-border max-h-48 overflow-y-auto">
             {liveResults.users.map((u) => (
               <div key={u.id} className="px-2.5 py-1.5 rounded-xl bg-cbox-elevated/60 flex items-center justify-between text-xs">
@@ -1087,6 +1087,12 @@ export const CommandPaletteModal: React.FC<{
               <button key={c.id} type="button" onClick={() => { onNavigate('communities'); onClose(); }} className="w-full px-2.5 py-1.5 rounded-xl bg-cbox-elevated/60 flex items-center justify-between text-xs text-left">
                 <span className="font-bold text-cbox-text">{c.iconEmoji} {c.name}</span>
                 <span className="text-[10px] font-bold text-cbox-violet">Community</span>
+              </button>
+            ))}
+            {liveResults.posts.map((p) => (
+              <button key={p.id} type="button" onClick={() => { onNavigate('posts'); onClose(); }} className="w-full px-2.5 py-1.5 rounded-xl bg-cbox-elevated/60 flex items-center justify-between gap-2 text-xs text-left">
+                <span className="font-medium text-cbox-text truncate">@{p.authorUsername}: {p.caption}</span>
+                <span className="text-[10px] font-bold text-emerald-400 shrink-0">Post</span>
               </button>
             ))}
           </div>

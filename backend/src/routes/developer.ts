@@ -1,3 +1,4 @@
+import { broadcastGlobal } from '../realtime/socket.js';
 import { pyDevTelemetryScore, callGemini } from '../services/pythonAuth.js';
 import { cbTelemetry } from '../server.js';
 import { Router } from 'express';
@@ -754,6 +755,7 @@ developerRouter.post('/emergency-lockdown', async (req: AuthenticatedRequest, re
     ipAddress: req.ip,
     metadata: { revokedSessions: revoked.count },
   });
+  broadcastGlobal('platform:state_updated', { announcement: 'Emergency Maintenance Lockdown active.', featureFlags: getPlatformFeatureFlags() });
   res.json({ ok: true, revokedSessions: revoked.count, featureFlags: getPlatformFeatureFlags() });
 });
 

@@ -1,3 +1,4 @@
+import { pyRankFeed } from '../services/pythonAuth.js';
 import { assertSafeText, awardXp, getPlatformFeatureFlags, pushNotification } from '../services/moderation.js';
 import { Router } from 'express';
 import multer from 'multer';
@@ -87,7 +88,32 @@ postsRouter.get('/feed', async (req: AuthenticatedRequest, res) => {
     take: 50,
   });
 
-  res.json({ posts: posts.map((p) => serializePost(p, viewerId)) });
+  const serialized = posts.map((p) => serializePost(p, viewerId));
+  if (req.query.sort !== 'latest' && serialized.length > 1) {
+    const friendSet = new Set(allowedFriendIds);
+    const closeSet = new Set(closeFriendAuthorIds);
+    const nowMs = Date.now();
+    const rankedIds = await pyRankFeed(
+      posts.map((p) => ({
+        id: p.id,
+        ageHours: Math.max(0, (nowMs - p.createdAt.getTime()) / 3600000),
+        likes: p._count?.likes ?? 0,
+        comments: p._count?.comments ?? 0,
+        isFriend: friendSet.has(p.authorId),
+        isCloseFriend: closeSet.has(p.authorId),
+        isPinned: Boolean(p.isPinned),
+        isOwn: p.authorId === viewerId,
+      }))
+    );
+    const mapById = new Map(serialized.map((s) => [s.id, s]));
+    const ordered = rankedIds.map((id) => mapById.get(id)).filter((x): x is NonNullable<typeof x> => Boolean(x));
+    for (const s of serialized) {
+      if (!rankedIds.includes(s.id)) ordered.push(s);
+    }
+    res.json({ posts: ordered, rankedBy: 'python-intelligence' });
+    return;
+  }
+  res.json({ posts: serialized, rankedBy: 'latest' });
 });
 
 postsRouter.get('/mine', async (req: AuthenticatedRequest, res) => {

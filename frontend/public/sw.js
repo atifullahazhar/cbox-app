@@ -1,5 +1,5 @@
 /* Chatterbox CB1.2 Service Worker — Network-First + Real Web Push Notifications */
-const CACHE_NAME = 'cbox-shell-cb12-v3';
+const CACHE_NAME = 'cbox-shell-cb13-v1';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

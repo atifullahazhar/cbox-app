@@ -356,3 +356,86 @@ export async function aiGenerateBioOrNote(kind: 'bio' | 'note', vibe: string): P
   const out = await callGemini(prompt);
   return out || (kind === 'note' ? '✨ vibing on Chatterbox' : 'Building cool things & vibing ✨');
 }
+
+
+// ---------------- CB1.3 UNIFIED CROSS-APP INTELLIGENCE BRIDGES ----------------
+
+export async function pyRankFeed(
+  items: Array<{
+    id: string;
+    ageHours: number;
+    likes: number;
+    comments: number;
+    isFriend: boolean;
+    isCloseFriend: boolean;
+    isPinned: boolean;
+    isOwn: boolean;
+  }>
+): Promise<string[]> {
+  if (items.length <= 1) return items.map((i) => i.id);
+  try {
+    const res = await callPython<{ rankedIds: string[] }>('/internal/feed/rank', { items });
+    if (Array.isArray(res.rankedIds) && res.rankedIds.length > 0) return res.rankedIds;
+  } catch {
+    // Graceful Node fallback
+  }
+  return [...items]
+    .sort((a, b) => {
+      const score = (x: typeof a) =>
+        60 * Math.exp(-Math.max(0, x.ageHours) / 36) +
+        Math.min(40, x.likes * 2.2 + x.comments * 3.5) +
+        (x.isCloseFriend ? 32 : x.isFriend ? 20 : 0) +
+        (x.isPinned ? 10 : 0);
+      return score(b) - score(a);
+    })
+    .map((i) => i.id);
+}
+
+export async function pyRankSearch(
+  query: string,
+  items: Array<{ id: string; kind: string; text: string; subtext?: string; boost?: number }>
+): Promise<Array<{ id: string; kind: string; score: number }>> {
+  if (!query.trim() || items.length === 0) return [];
+  try {
+    const res = await callPython<{ ranked: Array<{ id: string; kind: string; score: number }> }>(
+      '/internal/search/rank',
+      { query, items }
+    );
+    if (Array.isArray(res.ranked)) return res.ranked;
+  } catch {
+    // Graceful Node fallback
+  }
+  const q = query.trim().toLowerCase();
+  return items
+    .map((it) => {
+      const hay = `${it.text} ${it.subtext || ''}`.toLowerCase();
+      let score = it.boost || 0;
+      if (it.text.toLowerCase().startsWith(q)) score += 55;
+      else if (hay.includes(q)) score += 25;
+      return { id: it.id, kind: it.kind, score };
+    })
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score);
+}
+
+export async function pyAnalyzeContent(
+  text: string
+): Promise<{ hashtags: string[]; mood: string; spamScore: number }> {
+  try {
+    return await callPython('/internal/ai/analyze-content', { text });
+  } catch {
+    const hashtags = Array.from(new Set(text.match(/#[A-Za-z0-9_]{2,28}/g) || [])).slice(0, 8);
+    return { hashtags, mood: 'positive', spamScore: 0 };
+  }
+}
+
+export async function pyCheckAnomaly(
+  userId: string,
+  action: string
+): Promise<{ rpm: number; flagged: boolean; riskLevel: string }> {
+  try {
+    return await callPython('/internal/security/anomaly', { userId, action });
+  } catch {
+    return { rpm: 1, flagged: false, riskLevel: 'LOW' };
+  }
+}

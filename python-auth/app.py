@@ -175,7 +175,7 @@ class TotpVerifyRequest(BaseModel):
 
 @app.get("/internal/health")
 def health():
-    return {"status": "ok", "engine": "python-argon2id-otp-totp", "smsProvider": SMS_PROVIDER}
+    return {"status": "ok", "version": "1.3.0", "engine": "chatterbox-python-intelligence-v2", "smsProvider": SMS_PROVIDER, "capabilities": ["argon2id", "otp", "totp", "feed-rank", "search-rank", "content-ai", "anomaly-shield", "profile-card"], "trackedUsers": len(_ANOMALY_BUCKETS)}
 
 
 @app.post("/internal/phone/normalize")
@@ -248,7 +248,7 @@ def api_totp_verify(body: TotpVerifyRequest, x_internal_key: Optional[str] = Hea
 
 
 # ==============================================================================
-# CHATTERBOX CB2.7 — PYTHON INTELLIGENCE ENGINE (10 FEATURES)
+# CHATTERBOX CB1.3 — PYTHON INTELLIGENCE ENGINE (10 FEATURES)
 # 1. Image Optimizer + EXIF Scrubber + dHash + Safe-Image Screener (Pillow)
 # 2. Dynamic Adaptive Theme Palette Extractor
 # 3. Smart Hinglish/Leetspeak Spam & Toxicity Scorer
@@ -485,7 +485,7 @@ def api_profile_card(body: ProfileCardRequest, x_internal_key: Optional[str] = H
     # Cobalt accent header bar
     draw.rounded_rectangle([60, 60, w - 60, 146], radius=24, fill=(0, 118, 255))
     font_lg = ImageFont.load_default()
-    draw.text((88, 86), f"CHATTERBOX CB2.7  |  @{body.username}", fill=(255, 255, 255), font=font_lg)
+    draw.text((88, 86), f"CHATTERBOX CB1.3  |  @{body.username}", fill=(255, 255, 255), font=font_lg)
     draw.text((88, 112), f"{body.displayName}   ({body.mood})", fill=(224, 242, 254), font=font_lg)
     # 4 Bento KPI boxes
     stats = [
@@ -526,3 +526,126 @@ def api_dev_telemetry_score(body: TelemetryScoreRequest, x_internal_key: Optiona
     grade = "A+" if score >= 95 else "A" if score >= 88 else "B+" if score >= 78 else "B" if score >= 68 else "C"
     engagement = round((body.activeSessions / max(1, body.totalUsers)) * 100, 1)
     return {"healthScore": max(10, score), "grade": grade, "engagementPct": engagement, "alerts": alerts}
+
+
+# ==============================================================================
+# CB1.3 UNIFIED CROSS-APP INTELLIGENCE ENGINE (Feed Rank, Search Rank, Anomaly)
+# ==============================================================================
+import math
+from collections import defaultdict
+
+_ANOMALY_BUCKETS: dict[str, list[float]] = defaultdict(list)
+
+
+class FeedRankItem(BaseModel):
+    id: str
+    ageHours: float = 0.0
+    likes: int = 0
+    comments: int = 0
+    isFriend: bool = False
+    isCloseFriend: bool = False
+    isPinned: bool = False
+    isOwn: bool = False
+
+
+class FeedRankRequest(BaseModel):
+    items: list[FeedRankItem] = Field(default_factory=list)
+
+
+class SearchRankItem(BaseModel):
+    id: str
+    kind: str
+    text: str
+    subtext: str = ""
+    boost: float = 0.0
+
+
+class SearchRankRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=120)
+    items: list[SearchRankItem] = Field(default_factory=list)
+
+
+class ContentAnalyzeRequest(BaseModel):
+    text: str = Field(default="", max_length=3000)
+
+
+class AnomalyCheckRequest(BaseModel):
+    userId: str = Field(..., min_length=1, max_length=64)
+    action: str = Field(default="api", max_length=32)
+
+
+@app.post("/internal/feed/rank")
+def api_rank_feed(body: FeedRankRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    scored = []
+    for it in body.items:
+        recency = 60.0 * math.exp(-max(0.0, it.ageHours) / 36.0)
+        engagement = min(40.0, (it.likes * 2.2) + (it.comments * 3.5))
+        affinity = (32.0 if it.isCloseFriend else 20.0 if it.isFriend else 0.0) + (12.0 if it.isOwn else 0.0)
+        pin_bonus = 10.0 if it.isPinned else 0.0
+        score = round(recency + engagement + affinity + pin_bonus, 2)
+        scored.append({"id": it.id, "score": score})
+    scored.sort(key=lambda x: x["score"], reverse=True)
+    return {"rankedIds": [s["id"] for s in scored], "scores": {s["id"]: s["score"] for s in scored}}
+
+
+@app.post("/internal/search/rank")
+def api_rank_search(body: SearchRankRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    q = body.query.strip().lower()
+    tokens = [t for t in re.split(r"\s+", q) if t]
+    ranked = []
+    for it in body.items:
+        hay = f"{it.text} {it.subtext}".lower()
+        score = it.boost
+        if it.text.lower().startswith(q):
+            score += 55.0
+        elif q in it.text.lower():
+            score += 35.0
+        elif q in hay:
+            score += 20.0
+        for tok in tokens:
+            if tok in hay:
+                score += 10.0
+        if score > 0:
+            ranked.append({"id": it.id, "kind": it.kind, "score": round(score, 2)})
+    ranked.sort(key=lambda x: x["score"], reverse=True)
+    return {"ranked": ranked}
+
+
+@app.post("/internal/ai/analyze-content")
+def api_analyze_content(body: ContentAnalyzeRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    text = body.text.strip()
+    hashtags = list(dict.fromkeys(re.findall(r"#[A-Za-z0-9_]{2,28}", text)))[:8]
+    words = set(re.findall(r"[a-zA-Z]+", text.lower()))
+    hype = {"fire", "lit", "epic", "win", "launch", "awesome", "amazing", "gg", "op", "crazy"}
+    chill = {"chill", "vibe", "peace", "coffee", "night", "music", "relax", "sunset"}
+    support = {"help", "bug", "error", "fix", "issue", "broken", "crash"}
+    mood = "neutral"
+    if words & support:
+        mood = "support"
+    elif words & hype:
+        mood = "hype"
+    elif words & chill:
+        mood = "chill"
+    elif len(text) > 0:
+        mood = "positive"
+    caps_ratio = (sum(1 for c in text if c.isupper()) / max(1, len(text))) if len(text) > 15 else 0.0
+    spam_score = min(100, int((caps_ratio * 45) + (15 if text.count("!") > 5 else 0) + (20 if text.count("http") > 2 else 0)))
+    return {"hashtags": hashtags, "mood": mood, "spamScore": spam_score}
+
+
+@app.post("/internal/security/anomaly")
+def api_security_anomaly(body: AnomalyCheckRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
+    now = time.time()
+    key = f"{body.userId}:{body.action}"
+    bucket = [t for t in _ANOMALY_BUCKETS[key] if now - t <= 60.0]
+    bucket.append(now)
+    _ANOMALY_BUCKETS[key] = bucket
+    if len(_ANOMALY_BUCKETS) > 1000:
+        _ANOMALY_BUCKETS.clear()
+    rpm = len(bucket)
+    flagged = rpm > 45
+    return {"rpm": rpm, "flagged": flagged, "riskLevel": "HIGH" if rpm > 60 else "MEDIUM" if flagged else "LOW"}
