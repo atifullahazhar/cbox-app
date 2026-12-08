@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { apiFetch, ImagePlus, Globe, Users, RotateCcw } from 'lucide-react';
+import { ImagePlus, Globe, Users, RotateCcw } from 'lucide-react';
 import type { PostAudience, PostItem } from '../../types';
-import { apiUploadWithProgress } from '../../lib/api';
+import { apiFetch, apiUploadWithProgress } from '../../lib/api';
 import { Modal } from '../ui/Modal';
 
 interface PostComposerProps {
