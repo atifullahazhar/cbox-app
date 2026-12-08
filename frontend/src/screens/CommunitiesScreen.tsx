@@ -244,9 +244,9 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
   async function loadCommunities() {
     setLoading(true);
     try {
-      const res = await apiFetch<{ mine: CommunitySummary[]; discover: CommunitySummary[] }>('/api/communities');
-      setMine(res.mine);
-      setDiscover(res.discover);
+      const res = await apiFetch<{ joined?: CommunitySummary[]; mine?: CommunitySummary[]; discover?: CommunitySummary[] }>('/api/communities');
+      setMine(Array.isArray(res.joined) ? res.joined : Array.isArray(res.mine) ? res.mine : []);
+      setDiscover(Array.isArray(res.discover) ? res.discover : []);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed to load communities.', 'error');
     } finally {
@@ -302,9 +302,9 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
       setActiveComm({ ...c, myRole: res.community.myRole });
       setCountdownTitle(res.community.countdownTitle || '');
       setCountdownTarget(res.community.countdownTarget || null);
-      setChannels(res.channels);
-      setMembers(res.members);
-      const firstText = res.channels.find((ch) => ch.type === 'TEXT') || null;
+      setChannels(Array.isArray(res.channels) ? res.channels : []);
+      setMembers(Array.isArray(res.members) ? res.members : []);
+      const firstText = (Array.isArray(res.channels) ? res.channels : []).find((ch) => ch.type === 'TEXT') || null;
       setActiveChannel(firstText);
       if (firstText) loadChannelMessages(c.id, firstText.id);
     } catch (err) {
@@ -318,7 +318,7 @@ export const CommunitiesScreen: React.FC<CommunitiesScreenProps> = ({ currentUse
       const res = await apiFetch<{ messages: CommunityMessage[] }>(
         `/api/communities/${commId}/channels/${channelId}/messages`
       );
-      setMessages(res.messages);
+      setMessages(Array.isArray(res.messages) ? res.messages : []);
     } catch {}
   }
 
