@@ -630,3 +630,24 @@ button:not(:disabled):active {
   background: rgb(var(--cbox-surface) / 0.94) !important;
   border-color: rgb(var(--cbox-border)) !important;
 }
+
+body {
+  background-color: rgb(var(--cbox-bg));
+}
+
+@keyframes cbSlowSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes cbShootStar {
+  0% { transform: translate3d(0, 0, 0) rotate(24deg); opacity: 0; }
+  8% { opacity: 0.95; }
+  35% { transform: translate3d(380px, 180px, 0) rotate(24deg); opacity: 0; }
+  100% { transform: translate3d(380px, 180px, 0) rotate(24deg); opacity: 0; }
+}
+
+@keyframes cbSway {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+  50% { transform: rotate(2.5deg) translateY(5px); }
+}

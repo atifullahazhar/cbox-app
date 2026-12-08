@@ -37,7 +37,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   return (
-    <div className="min-h-[100dvh] bg-cbox-bg text-cbox-text flex flex-col">
+    <div className="min-h-[100dvh] bg-transparent text-cbox-text flex flex-col">
       <Sidebar
         active={active}
         onNavigate={onNavigate}
