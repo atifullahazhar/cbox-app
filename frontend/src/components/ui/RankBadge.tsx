@@ -29,41 +29,41 @@ export const RankBadges: React.FC<{
   isVerified?: boolean;
 }> = ({ userRole, groupRank, isVerified }) => {
   return (
-    <span className="inline-flex items-center gap-1 align-middle flex-wrap">
+    <span className="inline-flex items-center gap-1 align-middle flex-wrap leading-none">
       {isVerified && (
-        <span title="Verified Account" className="inline-flex text-sky-400">
-          <BadgeCheck className="h-3.5 w-3.5" />
+        <span title="Verified Account" className="inline-flex items-center justify-center text-cbox-accent drop-shadow-sm">
+          <BadgeCheck className="h-4 w-4 fill-cbox-accent/15" />
         </span>
       )}
 
-      {/* Exclusive Animated Holographic Developer Badge — Coolest Badge in Chatterbox */}
+      {/* Luxury Iridescent VisionOS Developer Pill */}
       {userRole === 'DEVELOPER' && (
         <span
           title="Chatterbox Developer"
-          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider text-white bg-gradient-to-r from-fuchsia-600 via-cyan-500 to-violet-600 shadow-[0_0_10px_rgba(168,85,247,0.65)] ring-1 ring-white/30 animate-pulse"
+          className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full text-[9px] font-black uppercase tracking-wider text-white bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-500 shadow-[0_2px_10px_rgba(124,58,237,0.42)] ring-1 ring-white/40 leading-none"
         >
           <Sparkles className="h-2.5 w-2.5" />
           DEV
         </span>
       )}
 
-      {/* Group / Community Rank Badges */}
+      {/* Luxury Group / Community Rank Pills */}
       {groupRank === 'OWNER' && (
-        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-400 border border-amber-400/40">
+        <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full text-[9px] font-black uppercase tracking-wider text-slate-950 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 shadow-[0_2px_8px_rgba(245,158,11,0.35)] ring-1 ring-white/50 leading-none">
           <Crown className="h-2.5 w-2.5" />
           OWNER
         </span>
       )}
       {groupRank === 'ADMIN' && (
-        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-rose-500/20 text-rose-400 border border-rose-400/40">
+        <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full text-[9px] font-black uppercase tracking-wider text-white bg-gradient-to-r from-rose-500 to-pink-600 shadow-[0_2px_8px_rgba(244,63,94,0.35)] ring-1 ring-white/35 leading-none">
           <Shield className="h-2.5 w-2.5" />
           ADMIN
         </span>
       )}
       {groupRank === 'VICE_ADMIN' && (
-        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-cyan-500/20 text-cyan-400 border border-cyan-400/40">
+        <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full text-[9px] font-black uppercase tracking-wider text-white bg-gradient-to-r from-sky-500 to-cyan-500 shadow-[0_2px_8px_rgba(14,165,233,0.35)] ring-1 ring-white/35 leading-none">
           <Star className="h-2.5 w-2.5" />
-          VICE ADMIN
+          VICE
         </span>
       )}
     </span>

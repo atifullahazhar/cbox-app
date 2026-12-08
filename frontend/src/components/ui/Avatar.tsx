@@ -38,18 +38,18 @@ export const Avatar: React.FC<AvatarProps> = ({
   const showImg = Boolean(src) && !imgError;
 
   return (
-    <div className={`relative inline-flex shrink-0 ${className}`}>
+    <div className={`relative inline-flex items-center justify-center shrink-0 align-middle ${className}`}>
       {showImg ? (
         <img
           src={src!}
           alt={`${name}'s avatar`}
           onError={() => setImgError(true)}
-          className={`${SIZE_CLASSES[size]} rounded-full object-cover border border-cbox-border bg-cbox-elevated`}
+          className={`${SIZE_CLASSES[size]} block rounded-full object-cover object-center shrink-0 border border-cbox-border/70 bg-cbox-elevated`}
         />
       ) : (
         <div
           aria-label={`${name} avatar`}
-          className={`${SIZE_CLASSES[size]} rounded-full flex items-center justify-center font-bold bg-gradient-to-br from-cbox-accent/25 to-cbox-violet/25 text-cbox-text border border-cbox-border`}
+          className={`${SIZE_CLASSES[size]} rounded-full flex items-center justify-center shrink-0 leading-none font-bold bg-gradient-to-br from-cbox-accent/25 to-cbox-violet/25 text-cbox-text border border-cbox-border/70`}
         >
           {initialsFrom(name)}
         </div>

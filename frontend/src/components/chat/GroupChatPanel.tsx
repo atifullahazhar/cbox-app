@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Users,
   Plus,
-  Link2,
   BarChart3,
   Send,
   LogOut,
@@ -12,6 +12,14 @@ import {
   Smile,
   Paperclip,
   Palette,
+  Bell,
+  BellOff,
+  MoreVertical,
+  EyeOff,
+  Reply,
+  Check,
+  X,
+  ExternalLink,
 } from 'lucide-react';
 import type {
   FriendListItem,
@@ -36,23 +44,17 @@ import {
 import { UserProfileModal } from '../profile/UserProfileModal';
 
 interface GroupChatPanelProps {
+  currentUserId?: string;
   friends: FriendListItem[];
   onNotify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
-function renderWithMentions(text: string) {
-  return text.split(/(@[a-zA-Z0-9_.]{3,24})/g).map((part, i) =>
-    part.startsWith('@') ? (
-      <span key={i} className="px-1 py-0.5 rounded bg-cbox-violet/20 text-cbox-violet font-semibold">
-        {part}
-      </span>
-    ) : (
-      <React.Fragment key={i}>{part}</React.Fragment>
-    )
-  );
+function extractYouTubeId(url: string): string | null {
+  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+  return m ? m[1] : null;
 }
 
-export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotify }) => {
+export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ currentUserId, friends, onNotify }) => {
   const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [activeGroup, setActiveGroup] = useState<GroupSummary | null>(null);
   const [members, setMembers] = useState<GroupMemberItem[]>([]);
@@ -60,7 +62,20 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
   const [polls, setPolls] = useState<GroupPollItem[]>([]);
   const [msgText, setMsgText] = useState('');
   const [sending, setSending] = useState(false);
+
+  // Unified Pro Composer & Context Menu states
+  const [plusOpen, setPlusOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<GroupMessageItem | null>(null);
+  const [menuMsg, setMenuMsg] = useState<GroupMessageItem | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [revealedSpoilers, setRevealedSpoilers] = useState<Record<string, boolean>>({});
+  const [mutedGroups, setMutedGroups] = useState<Record<string, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem('cbox_muted_groups') || '{}'); } catch { return {}; }
+  });
+
+  // Drawers & Modals
+  const [infoOpen, setInfoOpen] = useState(false);
   const [wallpaperOpen, setWallpaperOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [profileUsername, setProfileUsername] = useState<string | null>(null);
@@ -79,10 +94,19 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState(['', '']);
 
+  function toggleMuteGroup(groupId: string, name: string) {
+    setMutedGroups((prev) => {
+      const next = { ...prev, [groupId]: !prev[groupId] };
+      localStorage.setItem('cbox_muted_groups', JSON.stringify(next));
+      onNotify(next[groupId] ? `Muted "${name}" 🔕` : `Unmuted "${name}" 🔔`, 'info');
+      return next;
+    });
+  }
+
   async function loadGroups() {
     try {
       const res = await apiFetch<{ groups: GroupSummary[] }>('/api/groups');
-      setGroups(res.groups);
+      setGroups(Array.isArray(res.groups) ? res.groups : []);
     } catch {}
   }
 
@@ -130,6 +154,8 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
 
   async function openGroup(g: GroupSummary) {
     setActiveGroup(g);
+    setReplyTo(null);
+    setInfoOpen(false);
     try {
       const res = await apiFetch<{
         group: GroupSummary;
@@ -138,9 +164,9 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
         polls: GroupPollItem[];
       }>(`/api/groups/${g.id}`);
       setActiveGroup({ ...g, wallpaper: res.group.wallpaper || 'default', myRole: res.group.myRole });
-      setMembers(res.members || []);
-      setMessages(res.messages);
-      setPolls(res.polls);
+      setMembers(Array.isArray(res.members) ? res.members : []);
+      setMessages(Array.isArray(res.messages) ? res.messages : []);
+      setPolls(Array.isArray(res.polls) ? res.polls : []);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Unable to open group.', 'error');
     }
@@ -182,17 +208,22 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
   async function sendGroupText(textToSend: string) {
     if (!activeGroup || !textToSend.trim() || sending) return;
     setSending(true);
+    const finalContent = replyTo
+      ? `↩ @${replyTo.sender.username}: ${replyTo.content.slice(0, 48)}\n${textToSend.trim()}`
+      : textToSend.trim();
     try {
       const res = await apiFetch<{ message?: GroupMessageItem }>(`/api/groups/${activeGroup.id}/messages`, {
         method: 'POST',
-        body: JSON.stringify({ content: textToSend.trim() }),
+        body: JSON.stringify({ content: finalContent }),
       });
       if (res.message) {
         const sent = res.message;
         setMessages((prev) => (prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]));
       }
       setMsgText('');
+      setReplyTo(null);
       setPickerOpen(false);
+      setPlusOpen(false);
       loadGroups();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed to send message.', 'error');
@@ -204,6 +235,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
   async function handleGroupMediaUpload(file: File) {
     if (!activeGroup) return;
     setSending(true);
+    setPlusOpen(false);
     try {
       const fd = new FormData();
       fd.append('file', file);
@@ -264,22 +296,20 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
         method: 'POST',
         body: JSON.stringify({ question: pollQuestion, options: cleanOpts }),
       });
-      if (res.poll) {
-        const created = res.poll;
-        setPolls((prev) => (prev.some((p) => p.id === created.id) ? prev : [created, ...prev]));
-      }
+      if (res.poll) setPolls((prev) => [res.poll!, ...prev]);
       setPollOpen(false);
       setPollQuestion('');
       setPollOptions(['', '']);
-      onNotify('Poll published to group!', 'success');
+      onNotify('Live Poll posted!', 'success');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed to create poll.', 'error');
     }
   }
 
   async function handleVote(pollId: string, optionIndex: number) {
+    if (!activeGroup) return;
     try {
-      const res = await apiFetch<{ poll?: GroupPollItem }>(`/api/groups/polls/${pollId}/vote`, {
+      const res = await apiFetch<{ poll?: GroupPollItem }>(`/api/groups/${activeGroup.id}/polls/${pollId}/vote`, {
         method: 'POST',
         body: JSON.stringify({ optionIndex }),
       });
@@ -290,82 +320,117 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
     } catch {}
   }
 
+  function renderRichText(text: string, msgId: string, isOwn: boolean) {
+    const parts = text.split(/(\|\|[^|]+\|\||@[a-zA-Z0-9_.]{3,24})/g);
+    return parts.map((part, i) => {
+      if (part.startsWith('||') && part.endsWith('||') && part.length > 4) {
+        const key = `${msgId}-${i}`;
+        const rev = Boolean(revealedSpoilers[key]);
+        return (
+          <span
+            key={key}
+            onClick={(e) => {
+              e.stopPropagation();
+              setRevealedSpoilers((p) => ({ ...p, [key]: !p[key] }));
+            }}
+            className={rev ? 'cb-spoiler-revealed' : 'cb-spoiler-hidden'}
+          >
+            {part.slice(2, -2)}
+          </span>
+        );
+      }
+      if (part.startsWith('@')) {
+        return (
+          <span
+            key={i}
+            className={`px-1 py-0.5 rounded font-semibold ${
+              isOwn ? 'bg-white/20 text-white' : 'bg-cbox-violet/15 text-cbox-violet'
+            }`}
+          >
+            {part}
+          </span>
+        );
+      }
+      return <React.Fragment key={i}>{part}</React.Fragment>;
+    });
+  }
+
+  // ===================== ACTIVE GROUP CHAT VIEW (100% UNIFIED WITH 1:1 DM & HUBS) =====================
   if (activeGroup) {
+    const isMuted = Boolean(mutedGroups[activeGroup.id]);
+
     return (
       <section className="flex flex-col h-[100dvh] md:h-[calc(100dvh-10rem)] md:min-h-[500px] rounded-none md:rounded-3xl cb-bento-card overflow-hidden shadow-soft animate-fade-slide">
-        <header className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 pt-safe border-b border-cbox-border/60 bg-cbox-surface/80 backdrop-blur-xl">
+        {/* Clean 3-Button Apple Glass Header */}
+        <header className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 pt-safe border-b border-cbox-border/60 bg-cbox-surface/80 backdrop-blur-xl">
           <div className="flex items-center gap-2 min-w-0">
-            <button type="button" onClick={() => setActiveGroup(null)} className="p-2 rounded-xl hover:bg-cbox-elevated text-cbox-muted">
-              <ArrowLeft className="h-4 w-4" />
+            <button
+              type="button"
+              onClick={() => setActiveGroup(null)}
+              className="p-2 -ml-1 rounded-full hover:bg-cbox-elevated text-cbox-text transition"
+            >
+              <ArrowLeft className="h-5 w-5" />
             </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <h2 className="text-sm font-bold text-cbox-text truncate">{activeGroup.name}</h2>
-                <RankBadges groupRank={activeGroup.myRole} />
+            <button
+              type="button"
+              onClick={() => setInfoOpen(true)}
+              className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-90 transition"
+            >
+              <Avatar src={null} name={activeGroup.name} size="md" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h2 className="text-[15px] font-bold text-cbox-text truncate leading-tight">{activeGroup.name}</h2>
+                  <RankBadges groupRank={activeGroup.myRole} />
+                  {isMuted && <BellOff className="h-3.5 w-3.5 text-amber-500 shrink-0" />}
+                </div>
+                <p className="text-[11px] text-cbox-muted truncate mt-0.5">
+                  {members.length || activeGroup.memberCount} members · Tap for info
+                </p>
               </div>
-              <p className="text-[11px] text-cbox-muted truncate">{members.length || activeGroup.memberCount} members</p>
-            </div>
+            </button>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setMembersOpen(true)}
-              className="h-8 w-8 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-text hover:bg-cbox-elevated flex items-center justify-center transition"
               title="Members & Ranks"
+              className="h-9 w-9 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-accent flex items-center justify-center transition"
             >
-              <Users className="h-3.5 w-3.5 text-cbox-accent" />
+              <Users className="h-4 w-4" />
             </button>
             <button
               type="button"
-              onClick={() => setWallpaperOpen(true)}
-              className="h-8 w-8 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-text hover:bg-cbox-elevated flex items-center justify-center transition"
-              title="Chat Wallpaper"
+              onClick={() => toggleMuteGroup(activeGroup.id, activeGroup.name)}
+              title={isMuted ? 'Unmute Group' : 'Mute Group'}
+              className={`h-9 w-9 rounded-full border flex items-center justify-center transition ${
+                isMuted
+                  ? 'bg-amber-500/15 border-amber-400/40 text-amber-500'
+                  : 'bg-cbox-elevated/85 border-cbox-border/80 text-cbox-muted hover:text-cbox-text'
+              }`}
             >
-              <Palette className="h-3.5 w-3.5 text-cbox-violet" />
+              {isMuted ? <BellOff className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
             </button>
             <button
               type="button"
-              onClick={() => {
-                navigator.clipboard?.writeText(activeGroup.inviteCode);
-                onNotify(`Invite code copied: ${activeGroup.inviteCode}`, 'success');
-              }}
-              className="h-8 w-8 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-text hover:bg-cbox-elevated flex items-center justify-center transition"
-              title={`Copy Invite: ${activeGroup.inviteCode}`}
+              onClick={() => setInfoOpen(true)}
+              title="Group Info & Settings"
+              className="h-9 w-9 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-text flex items-center justify-center transition"
             >
-              <Copy className="h-3.5 w-3.5 text-cbox-accent" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setPollOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-cbox-violet/15 text-cbox-violet border border-cbox-violet/30 text-xs font-bold"
-            >
-              <BarChart3 className="h-3.5 w-3.5" /> Poll
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                await apiFetch(`/api/groups/${activeGroup.id}/leave`, { method: 'DELETE' });
-                setActiveGroup(null);
-                await loadGroups();
-                onNotify('Left group.', 'info');
-              }}
-              aria-label="Leave group"
-              className="p-2 rounded-xl text-cbox-danger hover:bg-cbox-danger/10"
-            >
-              <LogOut className="h-4 w-4" />
+              <MoreVertical className="h-4 w-4" />
             </button>
           </div>
         </header>
 
-        <div className={`flex-1 min-h-0 overflow-y-auto p-4 space-y-4 ${getWallpaperClass(activeGroup.wallpaper)}`}>
+        {/* Unified Apple Glass Message Canvas */}
+        <div className={`flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-3 ${getWallpaperClass(activeGroup.wallpaper)}`}>
           {polls.map((poll) => (
-            <div key={poll.id} className="p-4 rounded-3xl cb-bento-card space-y-2.5 shadow-sm">
+            <div key={poll.id} className="mb-3 p-4 rounded-3xl cb-bento-card space-y-2.5 shadow-sm">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-cbox-text flex items-center gap-1.5">
-                  <BarChart3 className="h-4 w-4 text-cbox-violet" /> {poll.question}
+                  <BarChart3 className="h-4 w-4 text-cbox-accent" /> {poll.question}
                 </span>
-                <span className="text-cbox-muted">{poll.totalVotes} vote(s)</span>
+                <span className="text-[11px] font-semibold text-cbox-muted">{poll.totalVotes} vote(s)</span>
               </div>
               <div className="space-y-1.5">
                 {poll.options.map((opt, idx) => {
@@ -377,13 +442,13 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
                       type="button"
                       onClick={() => handleVote(poll.id, idx)}
                       className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left text-xs transition ${
-                        chosen ? 'border-cbox-accent font-semibold' : 'border-cbox-border'
+                        chosen ? 'border-cbox-accent font-bold bg-cbox-accent/10' : 'border-cbox-border bg-cbox-elevated/50'
                       }`}
                     >
                       <div className="absolute inset-y-0 left-0 bg-cbox-accent/20 transition-all duration-300" style={{ width: `${pct}%` }} />
                       <div className="relative flex justify-between text-cbox-text">
-                        <span>{opt}</span>
-                        <span>{pct}%</span>
+                        <span>{chosen ? '✓ ' : ''}{opt}</span>
+                        <span className="font-bold">{pct}%</span>
                       </div>
                     </button>
                   );
@@ -393,56 +458,96 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
           ))}
 
           {messages.length === 0 && polls.length === 0 && (
-            <div className="h-full flex flex-col items-center justify-center text-center py-8 px-4 space-y-2">
-              <div className="h-11 w-11 rounded-2xl bg-cbox-accent/15 text-cbox-accent flex items-center justify-center">
-                <MessageSquare className="h-5 w-5" />
-              </div>
-              <p className="text-sm font-semibold text-cbox-text">Welcome to {activeGroup.name}</p>
-              <p className="text-xs text-cbox-muted max-w-xs">
-                Send a message, sticker, photo, or short video below!
-              </p>
-            </div>
+            <EmptyState
+              icon={<MessageSquare className="h-6 w-6" />}
+              title={`Welcome to ${activeGroup.name}`}
+              description="Send messages, live polls, ||spoilers||, stickers, or photos!"
+            />
           )}
 
-          {messages.map((m) => {
+          {messages.map((m, idx, arr) => {
+            const isOwn = Boolean(currentUserId && m.sender.id === currentUserId);
+            const prev = idx > 0 ? arr[idx - 1] : null;
+            const next = idx < arr.length - 1 ? arr[idx + 1] : null;
+            const sameAsPrev = Boolean(prev) && prev!.sender.id === m.sender.id && Math.abs(new Date(m.createdAt).getTime() - new Date(prev!.createdAt).getTime()) < 180000;
+            const sameAsNext = Boolean(next) && next!.sender.id === m.sender.id && Math.abs(new Date(next!.createdAt).getTime() - new Date(m.createdAt).getTime()) < 180000;
+            const timeStr = new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
             const sticker = isStickerMessage(m.content);
             const customSticker = isCustomStickerMessage(m.content);
-            return (
-              <div key={m.id} className="flex items-start gap-2.5">
-                <button type="button" onClick={() => setProfileUsername(m.sender.username)} className="shrink-0">
-                  <Avatar src={m.sender.avatarUrl} name={m.sender.primaryNickname} size="sm" />
-                </button>
-                <div className="min-w-0 max-w-[85%] cb-incoming-bubble rounded-[22px] rounded-tl-[6px] px-3.5 py-2 text-[14px] leading-[1.38] tracking-[-0.01em] antialiased cb-msg-in">
-                  <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                    <button type="button" onClick={() => setProfileUsername(m.sender.username)} className="font-bold text-cbox-accent hover:underline">
-                      {m.sender.primaryNickname}
-                    </button>
-                    <RankBadges userRole={m.sender.role} groupRank={m.senderRole} isVerified={m.sender.isVerified} />
-                    <span className="text-cbox-muted text-[10px]">
-                      {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
+            const urlMatch = !sticker && !customSticker && m.content ? m.content.match(/https?:\/\/[^\s]+/i) : null;
+            const ytId = urlMatch ? extractYouTubeId(urlMatch[0]) : null;
 
+            const radius = isOwn
+              ? `${!sameAsPrev ? 'rounded-t-[22px]' : 'rounded-tl-[22px] rounded-tr-[7px]'} ${!sameAsNext ? 'rounded-bl-[22px] rounded-br-[5px]' : 'rounded-bl-[22px] rounded-br-[7px]'}`
+              : `${!sameAsPrev ? 'rounded-t-[22px]' : 'rounded-tr-[22px] rounded-tl-[7px]'} ${!sameAsNext ? 'rounded-br-[22px] rounded-bl-[5px]' : 'rounded-br-[22px] rounded-bl-[7px]'}`;
+
+            return (
+              <div key={m.id} className={`cb-msg-in flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${!sameAsPrev ? 'mt-3' : 'mt-[3px]'}`}>
+                {!isOwn && !sameAsPrev && (
+                  <button
+                    type="button"
+                    onClick={() => setProfileUsername(m.sender.username)}
+                    className="flex items-center gap-1.5 mb-1 ml-1 text-[11px] font-bold text-cbox-text hover:underline"
+                  >
+                    <span>{m.sender.primaryNickname}</span>
+                    <RankBadges userRole={m.sender.role} groupRank={m.senderRole} isVerified={m.sender.isVerified} />
+                  </button>
+                )}
+
+                <div
+                  onClick={() => setMenuMsg(m)}
+                  className={`max-w-[85%] sm:max-w-[72%] ${radius} px-3.5 py-2 text-[14px] leading-[1.38] tracking-[-0.01em] antialiased break-words cursor-pointer ${
+                    isOwn ? 'cb-cobalt-bubble' : 'cb-incoming-bubble text-cbox-text'
+                  }`}
+                >
                   {m.mediaUrl && m.mediaKind === 'IMAGE' && (
-                    <img src={m.mediaUrl} alt="Group photo" className="mt-1.5 rounded-xl max-h-60 object-cover" />
+                    <a href={m.mediaUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="block mb-1.5">
+                      <img src={m.mediaUrl} alt="Group photo" loading="lazy" className="rounded-2xl max-h-60 object-cover" />
+                    </a>
                   )}
                   {m.mediaUrl && m.mediaKind === 'VIDEO' && (
-                    <video src={m.mediaUrl} controls className="mt-1.5 rounded-xl max-h-60 w-full" />
+                    <video src={m.mediaUrl} controls className="mb-1.5 rounded-2xl max-h-60 w-full" />
                   )}
                   {m.mediaUrl && m.mediaKind === 'AUDIO' && (
-                    <audio src={m.mediaUrl} controls className="mt-1.5 max-w-full" />
+                    <audio src={m.mediaUrl} controls className="mb-1.5 max-w-full" />
                   )}
 
                   {customSticker ? (
-              <img src={customSticker.url} alt={customSticker.label} loading="lazy" decoding="async" className="h-32 w-32 object-contain rounded-2xl drop-shadow-md my-1" />
-            ) : sticker ? (
-                    <div className="mt-1.5 inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-gradient-to-r from-cbox-accent/20 to-cbox-violet/20 border border-cbox-accent/30">
-                      <span className="text-2xl">{sticker.emoji}</span>
-                      <span className="text-xs font-extrabold text-cbox-text">{sticker.label}</span>
+                    <div className="flex flex-col items-end">
+                      <img src={customSticker.url} alt={customSticker.label} loading="lazy" className="h-28 w-28 object-contain rounded-2xl cb-pop-in" />
+                      <span className="text-[10px] opacity-75 mt-1">{timeStr}</span>
                     </div>
-                  ) : (
-                    m.content && <p className="text-cbox-text mt-0.5 break-words">{renderWithMentions(m.content)}</p>
-                  )}
+                  ) : sticker ? (
+                    <div className="flex items-end gap-2">
+                      <span className="text-2xl">{sticker.emoji}</span>
+                      <span className="text-sm font-bold">{sticker.label}</span>
+                      <span className="text-[10px] opacity-75 ml-auto pl-2">{timeStr}</span>
+                    </div>
+                  ) : m.content ? (
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-end gap-x-1">
+                        <p className="whitespace-pre-wrap">{renderRichText(m.content, m.id, isOwn)}</p>
+                        <span className={`text-[10px] ml-auto pl-2.5 pt-0.5 select-none ${isOwn ? 'text-white/75' : 'text-cbox-muted/85'}`}>
+                          {timeStr}
+                        </span>
+                      </div>
+                      {urlMatch && (
+                        <a
+                          href={urlMatch[0]}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className={`block overflow-hidden rounded-2xl border ${isOwn ? 'bg-white/15 border-white/25 text-white' : 'bg-cbox-elevated/80 border-cbox-border text-cbox-text'}`}
+                        >
+                          {ytId && <img src={`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`} alt="YouTube" className="w-full max-h-32 object-cover" />}
+                          <div className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs">
+                            <span className="truncate">{urlMatch[0]}</span>
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                          </div>
+                        </a>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );
@@ -450,84 +555,183 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
           <div ref={messagesEndRef} />
         </div>
 
-        <div className="relative shrink-0 px-2.5 pb-2.5 pt-1.5 pb-safe bg-transparent">
+        {/* Unified Spacious + Pill Composer */}
+        <div className="px-2.5 pb-2.5 pt-1.5 pb-safe shrink-0 bg-transparent">
           {pickerOpen && (
-            <div className="absolute bottom-14 left-2 z-30">
+            <div className="mb-2 rounded-3xl cb-bento-card p-2.5 shadow-lg animate-fade-slide">
               <EmojiStickerPicker
                 onPickEmoji={(em) => setMsgText((p) => p + em)}
                 onPickSticker={(st) => sendGroupText(st)}
               />
             </div>
           )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendGroupText(msgText);
+
+          {plusOpen && (
+            <div className="mb-2 p-2.5 rounded-3xl cb-bento-card grid grid-cols-3 gap-1.5 shadow-lg animate-fade-slide">
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-cbox-elevated/80">
+                <span className="h-8 w-8 rounded-full bg-sky-500/15 text-sky-500 flex items-center justify-center"><Paperclip className="h-4 w-4" /></span>
+                <span className="text-[10px] font-semibold text-cbox-text">Media</span>
+              </button>
+              <button type="button" onClick={() => { setPollOpen(true); setPlusOpen(false); }} className="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-cbox-elevated/80">
+                <span className="h-8 w-8 rounded-full bg-violet-500/15 text-violet-500 flex items-center justify-center"><BarChart3 className="h-4 w-4" /></span>
+                <span className="text-[10px] font-semibold text-cbox-text">Poll</span>
+              </button>
+              <button type="button" onClick={() => { setMsgText((p) => (p ? `${p} ||secret||` : '||spoiler||')); setPlusOpen(false); }} className="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-cbox-elevated/80">
+                <span className="h-8 w-8 rounded-full bg-rose-500/15 text-rose-500 flex items-center justify-center"><EyeOff className="h-4 w-4" /></span>
+                <span className="text-[10px] font-semibold text-cbox-text">Spoiler</span>
+              </button>
+            </div>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/webm,audio/mpeg"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleGroupMediaUpload(f);
+              e.target.value = '';
             }}
-            className="flex items-center gap-1.5"
-          >
-            <button
-              type="button"
-              onClick={() => setPickerOpen((v) => !v)}
-              className="p-2 rounded-xl text-cbox-muted hover:text-cbox-accent"
-              title="Emojis & Stickers"
-            >
-              <Smile className="h-4 w-4" />
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*,video/mp4,video/webm,video/quicktime,audio/*"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleGroupMediaUpload(f);
-                e.target.value = '';
+          />
+
+          <div className="rounded-[28px] cb-bento-card shadow-md overflow-hidden">
+            {replyTo && (
+              <div className="flex items-center justify-between px-4 py-1.5 bg-cbox-elevated/70 border-b border-cbox-border/60 text-xs">
+                <span className="truncate text-cbox-muted">
+                  <strong className="text-cbox-accent">Replying to @{replyTo.sender.username}:</strong> {replyTo.content}
+                </span>
+                <button type="button" onClick={() => setReplyTo(null)} className="text-cbox-muted"><X className="h-3.5 w-3.5" /></button>
+              </div>
+            )}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendGroupText(msgText);
               }}
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="p-2 rounded-xl text-cbox-muted hover:text-cbox-accent"
-              title="Photo or Short Video (max 10 MB)"
+              className="flex items-center gap-2 p-2"
             >
-              <Paperclip className="h-4 w-4" />
-            </button>
-            <input
-              type="text"
-              value={msgText}
-              onChange={(e) => setMsgText(e.target.value)}
-              placeholder="Message group… (@mention)"
-              className="flex-1 min-w-0 rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-sm text-cbox-text focus:outline-none focus:border-cbox-accent"
-            />
-            <button
-              type="submit"
-              disabled={!msgText.trim() || sending}
-              aria-label="Send group message"
-              className="h-9 w-9 shrink-0 rounded-xl bg-cbox-accent text-slate-950 flex items-center justify-center disabled:opacity-40"
-            >
-              <Send className="h-4 w-4" />
-            </button>
-          </form>
+              <button
+                type="button"
+                onClick={() => { setPlusOpen((v) => !v); setPickerOpen(false); }}
+                className={`h-9 w-9 shrink-0 rounded-full flex items-center justify-center transition ${
+                  plusOpen ? 'bg-cbox-accent text-white rotate-45' : 'bg-cbox-elevated/90 border border-cbox-border/80 text-cbox-text'
+                }`}
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+              <div className="flex-1 flex items-center gap-1 rounded-full bg-cbox-elevated/75 border border-cbox-border/80 px-3 py-1">
+                <input
+                  type="text"
+                  value={msgText}
+                  onChange={(e) => setMsgText(e.target.value)}
+                  placeholder="Message group… (@mention)"
+                  className="flex-1 bg-transparent py-1 text-sm text-cbox-text placeholder:text-cbox-muted focus:outline-none"
+                />
+                <button type="button" onClick={() => { setPickerOpen((v) => !v); setPlusOpen(false); }} className="p-1 text-cbox-muted hover:text-cbox-accent">
+                  <Smile className="h-4 w-4" />
+                </button>
+              </div>
+              <button type="submit" disabled={sending || !msgText.trim()} className="h-9 w-9 shrink-0 rounded-full cb-cobalt-bubble flex items-center justify-center disabled:opacity-40">
+                <Send className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
         </div>
 
-        {/* Group Members & Rank Management Modal */}
-        <Modal open={membersOpen} onClose={() => setMembersOpen(false)} title={`${activeGroup.name} Ranks`}>
-          <div className="divide-y divide-cbox-border text-xs max-h-72 overflow-y-auto">
-            {members.map((m) => (
-              <div key={m.user.id} className="py-2.5 flex items-center justify-between gap-2">
+        {/* Compact VisionOS Portal Tap Menu */}
+        {menuMsg && typeof document !== 'undefined' && createPortal(
+          <div onClick={() => setMenuMsg(null)} className="fixed inset-0 z-[9999] bg-slate-950/25 backdrop-blur-[4px] flex items-center justify-center p-4">
+            <div onClick={(e) => e.stopPropagation()} className="w-[210px] rounded-2xl cb-apple-glass-card shadow-2xl overflow-hidden divide-y divide-cbox-border/45 text-xs font-semibold text-cbox-text cb-pop-in">
+              <button type="button" onClick={() => { setReplyTo(menuMsg); setMenuMsg(null); }} className="w-full px-3.5 py-2.5 flex items-center justify-between hover:bg-cbox-surface/65">
+                <span>Reply</span>
+                <span className="h-6 w-6 rounded-full bg-sky-500/15 text-sky-500 flex items-center justify-center"><Reply className="h-3 w-3" /></span>
+              </button>
+              {menuMsg.content && (
                 <button
                   type="button"
                   onClick={() => {
-                    setMembersOpen(false);
-                    setProfileUsername(m.user.username);
+                    navigator.clipboard?.writeText(menuMsg.content).catch(() => {});
+                    setCopiedId(menuMsg.id);
+                    window.setTimeout(() => { setCopiedId(null); setMenuMsg(null); }, 400);
                   }}
-                  className="flex items-center gap-2 text-left min-w-0"
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between hover:bg-cbox-surface/65"
                 >
+                  <span>{copiedId === menuMsg.id ? 'Copied!' : 'Copy'}</span>
+                  <span className="h-6 w-6 rounded-full bg-slate-500/15 text-cbox-muted flex items-center justify-center">
+                    {copiedId === menuMsg.id ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
+
+        {/* Group Info Drawer Modal */}
+        <Modal open={infoOpen} onClose={() => setInfoOpen(false)} title={`${activeGroup.name} · Info & Settings`} maxWidthClass="max-w-md">
+          <div className="space-y-3.5">
+            <p className="text-xs text-cbox-muted">{activeGroup.description || 'Chatterbox Group Chat'}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(activeGroup.inviteCode);
+                  onNotify(`Invite code copied: ${activeGroup.inviteCode}`, 'success');
+                }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-elevated/70 border border-cbox-border text-xs font-semibold text-cbox-text"
+              >
+                <Copy className="h-4 w-4 text-cbox-accent" /> Copy Invite
+              </button>
+              <button
+                type="button"
+                onClick={() => { setInfoOpen(false); setWallpaperOpen(true); }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-elevated/70 border border-cbox-border text-xs font-semibold text-cbox-text"
+              >
+                <Palette className="h-4 w-4 text-cbox-violet" /> Wallpaper
+              </button>
+              <button
+                type="button"
+                onClick={() => { setInfoOpen(false); setPollOpen(true); }}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-elevated/70 border border-cbox-border text-xs font-semibold text-cbox-text"
+              >
+                <BarChart3 className="h-4 w-4 text-sky-500" /> New Poll
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleMuteGroup(activeGroup.id, activeGroup.name)}
+                className="flex items-center gap-2 p-2.5 rounded-2xl bg-cbox-elevated/70 border border-cbox-border text-xs font-semibold text-cbox-text"
+              >
+                {isMuted ? <Bell className="h-4 w-4 text-emerald-500" /> : <BellOff className="h-4 w-4 text-amber-500" />}
+                {isMuted ? 'Unmute' : 'Mute'}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await apiFetch(`/api/groups/${activeGroup.id}/leave`, { method: 'DELETE' });
+                setActiveGroup(null);
+                setInfoOpen(false);
+                await loadGroups();
+                onNotify('Left group.', 'info');
+              }}
+              className="w-full py-2.5 rounded-2xl bg-cbox-danger/10 border border-cbox-danger/30 text-xs font-bold text-cbox-danger flex items-center justify-center gap-1.5"
+            >
+              <LogOut className="h-4 w-4" /> Leave Group
+            </button>
+          </div>
+        </Modal>
+
+        {/* Members Modal */}
+        <Modal open={membersOpen} onClose={() => setMembersOpen(false)} title={`Members (${members.length})`} maxWidthClass="max-w-md">
+          <div className="divide-y divide-cbox-border/60 max-h-80 overflow-y-auto">
+            {members.map((m) => (
+              <div key={m.user.id} className="py-2.5 flex items-center justify-between gap-2">
+                <button type="button" onClick={() => setProfileUsername(m.user.username)} className="flex items-center gap-2.5 min-w-0 text-left flex-1">
                   <Avatar src={m.user.avatarUrl} name={m.user.primaryNickname} size="sm" />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1 flex-wrap">
-                      <span className="font-bold text-cbox-text truncate">{m.user.primaryNickname}</span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-bold text-cbox-text truncate">{m.user.primaryNickname}</span>
                       <RankBadges userRole={m.user.role} groupRank={m.role} isVerified={m.user.isVerified} />
                     </div>
                     <p className="text-[11px] text-cbox-muted">@{m.user.username}</p>
@@ -549,7 +753,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
           </div>
         </Modal>
 
-        {/* Wallpaper Picker Modal */}
+        {/* Wallpaper Modal */}
         <Modal open={wallpaperOpen} onClose={() => setWallpaperOpen(false)} title="Group Chat Background">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {CHAT_WALLPAPERS.map((w) => (
@@ -568,28 +772,29 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
           </div>
         </Modal>
 
-        <Modal open={pollOpen} onClose={() => setPollOpen(false)} title="Create Live Poll" maxWidthClass="max-w-md">
+        {/* Create Poll Modal */}
+        <Modal open={pollOpen} onClose={() => setPollOpen(false)} title="Create Live Poll" maxWidthClass="max-w-sm">
           <form onSubmit={handleCreatePoll} className="space-y-3">
-            <input type="text" required value={pollQuestion} onChange={(e) => setPollQuestion(e.target.value)} placeholder="Ask a question…" className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3.5 py-2 text-sm text-cbox-text" />
-            {pollOptions.map((opt, idx) => (
-              <input
-                key={idx}
-                type="text"
-                required
-                value={opt}
-                onChange={(e) => setPollOptions((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))}
-                placeholder={`Option ${idx + 1}`}
-                className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3.5 py-2 text-sm text-cbox-text"
-              />
-            ))}
-            {pollOptions.length < 5 && (
-              <button type="button" onClick={() => setPollOptions((p) => [...p, ''])} className="text-xs text-cbox-accent font-semibold hover:underline">
+            <input type="text" required value={pollQuestion} onChange={(e) => setPollQuestion(e.target.value)} placeholder="Ask a question..." className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
+            <div className="space-y-2">
+              {pollOptions.map((opt, idx) => (
+                <input
+                  key={idx}
+                  type="text"
+                  required={idx < 2}
+                  value={opt}
+                  onChange={(e) => { const n = [...pollOptions]; n[idx] = e.target.value; setPollOptions(n); }}
+                  placeholder={`Option ${idx + 1}`}
+                  className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text"
+                />
+              ))}
+            </div>
+            {pollOptions.length < 4 && (
+              <button type="button" onClick={() => setPollOptions((p) => [...p, ''])} className="text-xs font-semibold text-cbox-accent">
                 + Add option
               </button>
             )}
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-cbox-violet text-white font-semibold text-sm">
-              Publish Poll
-            </button>
+            <button type="submit" className="w-full py-2.5 rounded-full cb-cobalt-bubble text-xs font-bold">Post Poll</button>
           </form>
         </Modal>
 
@@ -598,70 +803,85 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
     );
   }
 
+  // ===================== GROUPS DIRECTORY =====================
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setCreateOpen(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cbox-accent text-slate-950 font-semibold text-xs">
-          <Plus className="h-4 w-4" /> New Group
-        </button>
-
-        <form onSubmit={handleJoinByCode} className="flex-1 flex gap-1.5 min-w-[200px]">
-          <input type="text" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} placeholder="Join via invite code…" className="flex-1 min-w-0 rounded-xl bg-cbox-surface border border-cbox-border px-3 py-1.5 text-xs text-cbox-text" />
-          <button type="submit" disabled={!joinCode.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-cbox-border text-xs font-semibold text-cbox-text hover:bg-cbox-elevated disabled:opacity-40">
-            <Link2 className="h-3.5 w-3.5" /> Join
+    <div className="space-y-4 animate-fade-slide">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <form onSubmit={handleJoinByCode} className="flex flex-1 min-w-[200px] gap-2">
+          <input
+            type="text"
+            value={joinCode}
+            onChange={(e) => setJoinCode(e.target.value)}
+            placeholder="Join group by invite code…"
+            className="flex-1 rounded-full cb-bento-card px-4 py-2 text-xs text-cbox-text focus:outline-none"
+          />
+          <button type="submit" disabled={!joinCode.trim()} className="px-4 py-2 rounded-full cb-cobalt-bubble text-xs font-bold disabled:opacity-40">
+            Join
           </button>
         </form>
+        <button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full cb-cobalt-bubble text-xs font-bold shadow-sm"
+        >
+          <Plus className="h-4 w-4" /> New Group
+        </button>
       </div>
 
       {groups.length === 0 ? (
         <EmptyState
           icon={<Users className="h-6 w-6" />}
           title="No groups yet"
-          description="Create a group with friends or paste an invite code to join."
+          description="Create a group chat with your friends or join one via invite code."
         />
       ) : (
-        <div className="space-y-2.5">
-          {groups.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              onClick={() => openGroup(g)}
-              className="w-full p-3.5 rounded-xl border border-cbox-border bg-cbox-surface hover:bg-cbox-elevated/60 flex items-center justify-between gap-3 text-left transition"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-cbox-text truncate">{g.name}</p>
-                <p className="text-xs text-cbox-muted truncate">
-                  {g.lastMessage
-                    ? `${g.lastMessage.senderName}: ${g.lastMessage.content}`
-                    : `${g.memberCount} members · Invite: ${g.inviteCode}`}
-                </p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          {groups.map((g) => {
+            const isMuted = Boolean(mutedGroups[g.id]);
+            return (
+              <div key={g.id} className="rounded-3xl cb-bento-card p-4 flex items-center justify-between gap-3 hover:-translate-y-0.5">
+                <button type="button" onClick={() => openGroup(g)} className="flex items-center gap-3 min-w-0 flex-1 text-left">
+                  <Avatar src={null} name={g.name} size="md" />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="text-sm font-extrabold text-cbox-text truncate">{g.name}</h3>
+                      <RankBadges groupRank={g.myRole} />
+                      {isMuted && <BellOff className="h-3.5 w-3.5 text-amber-500 shrink-0" />}
+                    </div>
+                    <p className="text-xs text-cbox-muted truncate mt-0.5">{g.description || `${g.memberCount} members`}</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleMuteGroup(g.id, g.name)}
+                  title={isMuted ? 'Unmute Group' : 'Mute Group'}
+                  className={`h-8 w-8 rounded-full border flex items-center justify-center shrink-0 transition ${
+                    isMuted ? 'bg-amber-500/15 border-amber-400/40 text-amber-500' : 'bg-cbox-surface/70 border-cbox-border text-cbox-muted hover:text-cbox-text'
+                  }`}
+                >
+                  {isMuted ? <BellOff className="h-3.5 w-3.5" /> : <Bell className="h-3.5 w-3.5" />}
+                </button>
               </div>
-              <RankBadges groupRank={g.myRole} />
-            </button>
-          ))}
+            );
+          })}
         </div>
       )}
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Group Chat" maxWidthClass="max-w-md">
-        <form onSubmit={handleCreateGroup} className="space-y-4">
-          <input type="text" required value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Group name (e.g. College Squad)" className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3.5 py-2 text-sm text-cbox-text" />
-          <input type="text" value={groupDesc} onChange={(e) => setGroupDesc(e.target.value)} placeholder="Short description (optional)" className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3.5 py-2 text-sm text-cbox-text" />
+        <form onSubmit={handleCreateGroup} className="space-y-3">
+          <input type="text" required maxLength={48} value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Group name" className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-sm text-cbox-text" />
+          <input type="text" maxLength={140} value={groupDesc} onChange={(e) => setGroupDesc(e.target.value)} placeholder="Description (optional)" className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-xs text-cbox-text" />
           {friends.length > 0 && (
             <div className="space-y-1.5 max-h-40 overflow-y-auto">
-              <span className="text-xs font-medium text-cbox-muted">Add Friends:</span>
+              <p className="text-[11px] font-bold uppercase text-cbox-muted">Add Friends</p>
               {friends.map((f) => {
-                const checked = selectedFriends.includes(f.friend.id);
+                const picked = selectedFriends.includes(f.friend.id);
                 return (
-                  <label key={f.friend.id} className="flex items-center gap-2 text-xs text-cbox-text cursor-pointer py-1">
+                  <label key={f.friend.id} className="flex items-center gap-2 text-xs text-cbox-text py-1">
                     <input
                       type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setSelectedFriends((prev) =>
-                          checked ? prev.filter((id) => id !== f.friend.id) : [...prev, f.friend.id]
-                        )
-                      }
-                      className="accent-cbox-accent"
+                      checked={picked}
+                      onChange={() => setSelectedFriends((prev) => (picked ? prev.filter((id) => id !== f.friend.id) : [...prev, f.friend.id]))}
                     />
                     <span>{f.friend.primaryNickname} (@{f.friend.username})</span>
                   </label>
@@ -669,9 +889,7 @@ export const GroupChatPanel: React.FC<GroupChatPanelProps> = ({ friends, onNotif
               })}
             </div>
           )}
-          <button type="submit" className="w-full py-2.5 rounded-xl bg-cbox-accent text-slate-950 font-semibold text-sm">
-            Create Group
-          </button>
+          <button type="submit" className="w-full py-2.5 rounded-full cb-cobalt-bubble text-xs font-bold">Create Group</button>
         </form>
       </Modal>
     </div>

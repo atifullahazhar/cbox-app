@@ -118,14 +118,14 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         </div>
 
         {/* Exact Mockup Identity Row: Glowing Avatar on Left + Mood Pill + Name/Handle Beside Avatar */}
-        <div className="relative z-10 -mt-12 px-2 flex items-end gap-3.5">
+        <div className="relative z-10 -mt-12 px-3 flex items-end gap-3.5">
           <div className="relative shrink-0">
             <div
-              className={`relative rounded-full p-[3px] shadow-[0_0_24px_rgba(0,122,255,0.38)] ${
+              className={`relative flex items-center justify-center rounded-full p-[3px] shadow-[0_0_24px_rgba(0,122,255,0.38)] ${
                 frameCls || 'bg-gradient-to-tr from-sky-400 via-blue-500 to-indigo-500'
               }`}
             >
-              <div className="rounded-full bg-cbox-surface p-[2px]">
+              <div className="flex items-center justify-center rounded-full bg-cbox-surface p-[2.5px]">
                 <Avatar src={user.avatarUrl} name={user.primaryNickname} size="xl" />
               </div>
               <button

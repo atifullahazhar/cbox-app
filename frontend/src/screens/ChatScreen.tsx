@@ -541,7 +541,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             { id: 'received', label: 'Received', badge: receivedRequests.length },
           ]}
         />
-        <GroupChatPanel friends={friends} onNotify={onNotify} />
+        <GroupChatPanel currentUserId={currentUser.id} friends={friends} onNotify={onNotify} />
       </div>
     );
   }
