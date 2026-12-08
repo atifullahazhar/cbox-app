@@ -533,6 +533,7 @@ developerRouter.get('/telemetry-live', async (_req: AuthenticatedRequest, res) =
     uptimeMin,
     avgLatencyMs,
     requestCount: cbTelemetry.requestCount,
+    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
     recentErrors: cbTelemetry.recentErrors.slice(0, 10),
   });
 });

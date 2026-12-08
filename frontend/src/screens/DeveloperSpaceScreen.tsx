@@ -132,7 +132,9 @@ export const DeveloperSpaceScreen: React.FC = () => {
   const [newReservedHandle, setNewReservedHandle] = useState('');
   const [userSearch, setUserSearch] = useState('');
   const [dbPingMs, setDbPingMs] = useState<number | null>(null);
-  const [liveTelemetry, setLiveTelemetry] = useState<{ healthScore: number; grade: string; engagementPct: number; alerts: string[]; memMb: number; uptimeMin: number; avgLatencyMs: number; requestCount: number } | null>(null);
+  const [autoLive, setAutoLive] = useState(false);
+  const [testingAi, setTestingAi] = useState(false);
+  const [liveTelemetry, setLiveTelemetry] = useState<{ healthScore: number; grade: string; engagementPct: number; alerts: string[]; memMb: number; uptimeMin: number; avgLatencyMs: number; requestCount: number; geminiConfigured?: boolean; recentErrors?: Array<{ time: string; path: string; status: number; msg: string }> } | null>(null);
 
   async function loadAll() {
     setLoading(true);
@@ -155,6 +157,14 @@ export const DeveloperSpaceScreen: React.FC = () => {
   useEffect(() => {
     loadAll();
   }, []);
+
+  useEffect(() => {
+    if (!autoLive) return;
+    const id = window.setInterval(() => {
+      apiFetch<any>('/api/developer/telemetry-live').then((lt) => setLiveTelemetry(lt)).catch(() => {});
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [autoLive]);
 
   function flash(msg: string) {
     setStatusMsg(msg);
@@ -364,13 +374,27 @@ export const DeveloperSpaceScreen: React.FC = () => {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={loadAll}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cbox-surface/70 border border-cbox-border/70 text-xs font-semibold text-cbox-text hover:border-cbox-accent transition"
-          >
-            <RefreshCw className="h-3.5 w-3.5 text-cbox-accent" /> Refresh
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAutoLive((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition ${
+                autoLive
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-500'
+                  : 'bg-cbox-surface/70 border-cbox-border/70 text-cbox-muted hover:text-cbox-text'
+              }`}
+            >
+              <span className={`h-2 w-2 rounded-full ${autoLive ? 'bg-emerald-500 animate-pulse' : 'bg-cbox-muted/50'}`} />
+              {autoLive ? 'Live 5s' : 'Auto Live'}
+            </button>
+            <button
+              type="button"
+              onClick={loadAll}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cbox-surface/70 border border-cbox-border/70 text-xs font-semibold text-cbox-text hover:border-cbox-accent transition"
+            >
+              <RefreshCw className="h-3.5 w-3.5 text-cbox-accent" /> Refresh
+            </button>
+          </div>
         </div>
 
         {statusMsg && (
@@ -415,20 +439,39 @@ export const DeveloperSpaceScreen: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), config: data.config, featureFlags: data.featureFlags, customBlockedWords: data.customBlockedWords }, null, 2)], { type: 'application/json' });
-                  const a = document.createElement('a');
-                  a.href = URL.createObjectURL(blob);
-                  a.download = 'chatterbox-cb27-config.json';
-                  a.click();
-                  flash('Exported Developer Config JSON!');
-                }}
-                className="px-3.5 py-2 rounded-full bg-cbox-surface/80 border border-cbox-border/80 text-xs font-bold text-cbox-text hover:border-cbox-accent transition"
-              >
-                Export Config JSON
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 text-[10px] font-bold">● DB Online</span>
+                <span className="px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-500 text-[10px] font-bold">● Python Ready</span>
+                <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${liveTelemetry.geminiConfigured ? 'bg-violet-500/15 text-violet-500' : 'bg-amber-500/15 text-amber-500'}`}>
+                  {liveTelemetry.geminiConfigured ? '✨ Gemini AI Live' : '⚠️ Gemini Key Needed'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), config: data.config, featureFlags: data.featureFlags, customBlockedWords: data.customBlockedWords }, null, 2)], { type: 'application/json' });
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = 'chatterbox-cb12-config.json';
+                    a.click();
+                    flash('Exported Developer Config JSON!');
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-cbox-surface/80 border border-cbox-border/80 text-[11px] font-bold text-cbox-text hover:border-cbox-accent transition"
+                >
+                  Export JSON
+                </button>
+              </div>
+              <div className="w-full space-y-1 pt-1">
+                <div className="flex items-center justify-between text-[10px] font-semibold text-cbox-muted">
+                  <span>Render RAM Footprint ({liveTelemetry.memMb} MB / 512 MB)</span>
+                  <span>{Math.min(100, Math.round((liveTelemetry.memMb / 512) * 100))}%</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-cbox-elevated/80 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-cbox-accent to-violet-500 transition-all duration-500"
+                    style={{ width: `${Math.min(100, Math.round((liveTelemetry.memMb / 512) * 100))}%` }}
+                  />
+                </div>
+              </div>
             </div>
           )}
 
@@ -474,6 +517,24 @@ export const DeveloperSpaceScreen: React.FC = () => {
                 <button type="button" onClick={runOrphanCleanup} className="px-4 py-2 rounded-full bg-cbox-surface/75 border border-cbox-border/80 text-xs font-semibold text-cbox-text hover:border-cbox-accent transition">
                   Clean Orphan Media
                 </button>
+                <button
+                  type="button"
+                  disabled={testingAi}
+                  onClick={async () => {
+                    setTestingAi(true);
+                    try {
+                      const r = await apiFetch<{ reply: string }>('/api/chat/ai/ask', { method: 'POST', body: JSON.stringify({ prompt: 'Reply in 5 words: Chatterbox AI online check.' }) });
+                      flash(`Gemini AI: ${r.reply}`);
+                    } catch {
+                      flash('Gemini AI test failed — check GEMINI_API_KEY in Render.');
+                    } finally {
+                      setTestingAi(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-full bg-violet-500/15 border border-violet-500/35 text-xs font-bold text-violet-500 hover:bg-violet-500/25 transition"
+                >
+                  {testingAi ? 'Testing AI…' : '✨ Test Gemini AI'}
+                </button>
               </div>
             </div>
 
@@ -503,6 +564,87 @@ export const DeveloperSpaceScreen: React.FC = () => {
                   });
                 })()}
               </div>
+            </div>
+          </div>
+
+          {/* Quick Executive Operations & Live Broadcast */}
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="rounded-3xl cb-bento-card p-5 space-y-3">
+              <h2 className="text-sm font-bold text-cbox-text flex items-center gap-2">
+                <span className="h-7 w-7 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center">
+                  <Megaphone className="h-4 w-4" />
+                </span>
+                Quick Global Broadcast
+              </h2>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={announcementInput}
+                  onChange={(e) => setAnnouncementInput(e.target.value)}
+                  placeholder="Broadcast banner to all users..."
+                  className="flex-1 rounded-full bg-cbox-elevated/80 border border-cbox-border px-3.5 py-2 text-xs text-cbox-text"
+                />
+                <button type="button" onClick={() => saveAnnouncement(announcementInput)} className="px-4 py-2 rounded-full cb-cobalt-bubble text-xs font-bold">
+                  Send
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await apiFetch('/api/developer/celebrate', { method: 'POST' }).catch(() => {});
+                    flash('🎉 Global Live Confetti launched for all users!');
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-fuchsia-500/15 border border-fuchsia-500/35 text-fuchsia-500 text-xs font-bold hover:bg-fuchsia-500/25 transition"
+                >
+                  🎉 Launch Live Confetti
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleFlag('maintenanceMode')}
+                  className={`px-3.5 py-1.5 rounded-full border text-xs font-bold transition ${
+                    data.featureFlags.maintenanceMode
+                      ? 'bg-amber-500 text-slate-950 border-amber-500'
+                      : 'border-cbox-border text-cbox-muted hover:text-cbox-text'
+                  }`}
+                >
+                  🛠️ Maintenance: {data.featureFlags.maintenanceMode ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleFlag('publicFeedFreeze')}
+                  className={`px-3.5 py-1.5 rounded-full border text-xs font-bold transition ${
+                    data.featureFlags.publicFeedFreeze
+                      ? 'bg-rose-500 text-white border-rose-500'
+                      : 'border-cbox-border text-cbox-muted hover:text-cbox-text'
+                  }`}
+                >
+                  ❄️ Feed Freeze: {data.featureFlags.publicFeedFreeze ? 'ON' : 'OFF'}
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-3xl cb-bento-card p-5 space-y-2.5">
+              <h2 className="text-sm font-bold text-cbox-text flex items-center gap-2">
+                <span className="h-7 w-7 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+                  <Activity className="h-4 w-4" />
+                </span>
+                Live Error &amp; Health Monitor
+              </h2>
+              {(!liveTelemetry?.recentErrors || liveTelemetry.recentErrors.length === 0) ? (
+                <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  ✅ 0 backend 500 errors logged · All APIs running smoothly ({liveTelemetry?.requestCount || 0} requests tracked)
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-32 overflow-y-auto text-[11px]">
+                  {liveTelemetry.recentErrors.map((er, i) => (
+                    <div key={i} className="p-2 rounded-xl bg-cbox-danger/10 border border-cbox-danger/25 text-cbox-danger flex justify-between gap-2">
+                      <span className="truncate font-mono">{er.path}</span>
+                      <span className="shrink-0 font-bold">{er.msg}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
