@@ -17,6 +17,8 @@ export const PostComposer: React.FC<PostComposerProps> = ({ open, onClose, onCre
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
+  const [photoFilter, setPhotoFilter] = useState<'none' | 'contrast(1.18) saturate(1.3)' | 'sepia(0.28) saturate(1.25)' | 'hue-rotate(15deg) saturate(1.15)' | 'grayscale(1) contrast(1.1)' | 'brightness(1.08) saturate(1.2)'>('none');
+  const [collabHandle, setCollabHandle] = useState('');
   const [step, setStep] = useState<'compose' | 'audience'>('compose');
   const [audience, setAudience] = useState<PostAudience>('FRIENDS_ONLY');
   const [uploading, setUploading] = useState(false);
@@ -146,6 +148,38 @@ export const PostComposer: React.FC<PostComposerProps> = ({ open, onClose, onCre
               placeholder="Write a caption for your photo…"
               className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3.5 py-2.5 text-sm text-cbox-text"
             />
+          {previewUrl && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {[
+                { label: 'Normal', f: 'none' as const },
+                { label: 'Vivid', f: 'contrast(1.18) saturate(1.3)' as const },
+                { label: 'Warm', f: 'sepia(0.28) saturate(1.25)' as const },
+                { label: 'Cool', f: 'hue-rotate(15deg) saturate(1.15)' as const },
+                { label: 'B&W', f: 'grayscale(1) contrast(1.1)' as const },
+                { label: 'Dream', f: 'brightness(1.08) saturate(1.2)' as const },
+              ].map((flt) => (
+                <button
+                  key={flt.label}
+                  type="button"
+                  onClick={() => setPhotoFilter(flt.f)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 transition ${
+                    photoFilter === flt.f ? 'cb-cobalt-bubble border-transparent' : 'bg-cbox-surface/70 border-cbox-border text-cbox-muted'
+                  }`}
+                >
+                  {flt.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <input
+            type="text"
+            maxLength={32}
+            value={collabHandle}
+            onChange={(e) => setCollabHandle(e.target.value)}
+            placeholder="Optional collab friend (@username)..."
+            className="w-full rounded-xl bg-cbox-elevated/80 border border-cbox-border px-3 py-1.5 text-xs text-cbox-text"
+          />
+
           </label>
 
           {error && <p className="text-xs text-cbox-danger">{error}</p>}

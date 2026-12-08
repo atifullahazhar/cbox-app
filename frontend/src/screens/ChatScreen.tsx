@@ -25,6 +25,9 @@ import {
   User,
   Sparkles,
   BarChart2,
+  Bookmark,
+  PhoneCall,
+  Plus,
 } from 'lucide-react';
 import type {
   ChatMessage,
@@ -117,6 +120,33 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const [schedTime, setSchedTime] = useState('');
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
+  // CB1.1 24h Floating Notes, Saved Messages Cloud, Call History & Per-Chat Bubble Accent
+  const [chatNotes, setChatNotes] = useState<Array<{ userId: string; username: string; nickname: string; avatarUrl: string | null; noteText: string }>>([]);
+  const [noteModalOpen, setNoteModalOpen] = useState(false);
+  const [myNoteInput, setMyNoteInput] = useState('');
+  const [savedCloudOpen, setSavedCloudOpen] = useState(false);
+  const [savedCloudNotes, setSavedCloudNotes] = useState<Array<{ id: string; text: string; createdAt: string }>>(() => {
+    try { return JSON.parse(localStorage.getItem('cbox_saved_cloud') || '[]'); } catch { return []; }
+  });
+  const [savedCloudInput, setSavedCloudInput] = useState('');
+  const [callLogOpen, setCallLogOpen] = useState(false);
+  const [callLogs, setCallLogs] = useState<Array<{ id: string; username: string; nickname: string; kind: 'audio' | 'video'; time: string }>>(() => {
+    try { return JSON.parse(localStorage.getItem('cbox_call_logs') || '[]'); } catch { return []; }
+  });
+  const [chatAccents, setChatAccents] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem('cbox_chat_accents') || '{}'); } catch { return {}; }
+  });
+
+  function logAndStartCall(friend: SafeUser, kind: 'audio' | 'video') {
+    const entry = { id: `${Date.now()}`, username: friend.username, nickname: friend.primaryNickname, kind, time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) };
+    setCallLogs((prev) => {
+      const next = [entry, ...prev].slice(0, 30);
+      localStorage.setItem('cbox_call_logs', JSON.stringify(next));
+      return next;
+    });
+    onStartCall(friend, kind);
+  }
+
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
   const [summaryData, setSummaryData] = useState<{ bullets: string[]; keywords: string[]; messageCount: number } | null>(null);
   const [wrappedModalOpen, setWrappedModalOpen] = useState(false);
@@ -146,6 +176,8 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         apiFetch<{ users: Array<{ user: SafeUser; relationship: string }> }>('/api/friends/discover-public').catch(() => ({ users: [] })),
       ]);
       setFriends(gRes.friends);
+      try { localStorage.setItem('cbox_friends_cache', JSON.stringify(gRes.friends.slice(0, 30))); } catch {}
+      apiFetch<{ notes: typeof chatNotes }>('/api/profile/me/notes').then((nr) => setChatNotes(nr.notes || [])).catch(() => {});
       setSentRequests(sRes.requests);
       setReceivedRequests(rRes.requests);
       setPublicProfiles(pubRes.users || []);
@@ -547,7 +579,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   }
 
   const conversationPanel = activeFriend ? (
-    <section className="flex flex-col h-[100dvh] md:h-[calc(100dvh-4.5rem)] rounded-none md:rounded-3xl border-0 md:border border-cbox-border/80 cb-bento-card overflow-hidden shadow-soft animate-fade-slide">
+    <section data-chat-accent={chatAccents[activeFriend.friend.id] || "cobalt"} className="flex flex-col h-[100dvh] md:h-[calc(100dvh-4.5rem)] rounded-none md:rounded-3xl border-0 md:border border-cbox-border/80 cb-bento-card overflow-hidden shadow-soft animate-fade-slide">
       {/* Sleek 3-Button Apple Glass Chat Header */}
       <header className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 pt-safe border-b border-cbox-border/60 bg-cbox-surface/80 backdrop-blur-xl shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -606,7 +638,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => onStartCall(activeFriend.friend, 'audio')}
+            onClick={() => logAndStartCall(activeFriend.friend, 'audio')}
             title="Voice Call"
             className="h-9 w-9 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-accent hover:bg-cbox-accent/15 flex items-center justify-center transition"
           >
@@ -614,7 +646,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onStartCall(activeFriend.friend, 'video')}
+            onClick={() => logAndStartCall(activeFriend.friend, 'video')}
             title="Video Call"
             className="h-9 w-9 rounded-full bg-cbox-elevated/85 border border-cbox-border/80 text-cbox-violet hover:bg-cbox-violet/15 flex items-center justify-center transition"
           >
@@ -885,6 +917,67 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
           </button>
         </div>
 
+        {/* CB1.1 24h Floating Notes Strip + Quick Saved Cloud & Call Log */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+          <button
+            type="button"
+            onClick={() => setNoteModalOpen(true)}
+            className="flex flex-col items-center gap-1 shrink-0 group"
+          >
+            <div className="relative">
+              <div className="px-2 py-0.5 mb-1 rounded-full cb-bento-card text-[10px] font-semibold text-cbox-accent max-w-[76px] truncate">
+                {chatNotes.find((n) => n.userId === currentUser.id)?.noteText || '+ Note'}
+              </div>
+              <div className="mx-auto w-fit relative">
+                <Avatar src={currentUser.avatarUrl} name={currentUser.primaryNickname} size="md" />
+                <span className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-cbox-accent text-white flex items-center justify-center ring-2 ring-cbox-surface">
+                  <Plus className="h-2.5 w-2.5" />
+                </span>
+              </div>
+            </div>
+            <span className="text-[10px] font-semibold text-cbox-muted">Your Note</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSavedCloudOpen(true)}
+            className="flex flex-col items-center gap-1 shrink-0"
+          >
+            <div className="px-2 py-0.5 mb-1 rounded-full bg-sky-500/15 text-sky-500 text-[10px] font-bold">Cloud</div>
+            <div className="h-11 w-11 rounded-full cb-cobalt-bubble flex items-center justify-center shadow-sm">
+              <Bookmark className="h-5 w-5" />
+            </div>
+            <span className="text-[10px] font-semibold text-cbox-muted">Saved</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCallLogOpen(true)}
+            className="flex flex-col items-center gap-1 shrink-0"
+          >
+            <div className="px-2 py-0.5 mb-1 rounded-full bg-emerald-500/15 text-emerald-500 text-[10px] font-bold">{callLogs.length}</div>
+            <div className="h-11 w-11 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center">
+              <PhoneCall className="h-5 w-5" />
+            </div>
+            <span className="text-[10px] font-semibold text-cbox-muted">Calls</span>
+          </button>
+
+          {chatNotes.filter((n) => n.userId !== currentUser.id).map((n) => (
+            <button
+              key={n.userId}
+              type="button"
+              onClick={() => setProfileUsername(n.username)}
+              className="flex flex-col items-center gap-1 shrink-0"
+            >
+              <div className="px-2 py-0.5 mb-1 rounded-full cb-bento-card text-[10px] font-semibold text-cbox-text max-w-[90px] truncate shadow-sm">
+                {n.noteText}
+              </div>
+              <Avatar src={n.avatarUrl} name={n.nickname} size="md" />
+              <span className="text-[10px] font-semibold text-cbox-muted max-w-[64px] truncate">{n.nickname}</span>
+            </button>
+          ))}
+        </div>
+
         <div className="relative">
           <Search className="h-4 w-4 text-cbox-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -1149,6 +1242,31 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             </div>
 
             <div className="space-y-1.5">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-cbox-muted">Chat Bubble Accent</label>
+              <div className="flex items-center gap-2">
+                {[
+                  { id: 'cobalt', cls: 'bg-[#007aff]' },
+                  { id: 'rose', cls: 'bg-rose-500' },
+                  { id: 'emerald', cls: 'bg-emerald-500' },
+                  { id: 'violet', cls: 'bg-violet-600' },
+                  { id: 'amber', cls: 'bg-amber-500' },
+                ].map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      const next = { ...chatAccents, [activeFriend.friend.id]: c.id };
+                      setChatAccents(next);
+                      localStorage.setItem('cbox_chat_accents', JSON.stringify(next));
+                      onNotify(`Chat bubble accent set to ${c.id}!`, 'success');
+                    }}
+                    className={`h-7 w-7 rounded-full ${c.cls} transition ${(chatAccents[activeFriend.friend.id] || 'cobalt') === c.id ? 'ring-2 ring-offset-2 ring-cbox-text scale-110' : 'opacity-75 hover:opacity-100'}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
               <label className="text-[11px] font-bold uppercase tracking-wider text-cbox-muted">Custom Nickname</label>
               <input
                 type="text"
@@ -1364,6 +1482,102 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                 </span>
               ))}
             </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={noteModalOpen} onClose={() => setNoteModalOpen(false)} title="💭 Share a 24h Note" maxWidthClass="max-w-sm">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await apiFetch('/api/profile/me/note', { method: 'PATCH', body: JSON.stringify({ note: myNoteInput }) });
+              const nr = await apiFetch<{ notes: typeof chatNotes }>('/api/profile/me/notes').catch(() => ({ notes: [] }));
+              setChatNotes(nr.notes || []);
+              setNoteModalOpen(false);
+              onNotify(myNoteInput.trim() ? '24h Note shared! 💭' : 'Note cleared.', 'success');
+            } catch {}
+          }}
+          className="space-y-3"
+        >
+          <input
+            type="text"
+            maxLength={60}
+            value={myNoteInput}
+            onChange={(e) => setMyNoteInput(e.target.value)}
+            placeholder="Share a quick thought (e.g. ☕ chai time)..."
+            className="w-full rounded-xl bg-cbox-elevated border border-cbox-border px-3 py-2 text-sm text-cbox-text"
+          />
+          <button type="submit" className="w-full py-2.5 rounded-full cb-cobalt-bubble text-xs font-bold">
+            Share Note (24h)
+          </button>
+        </form>
+      </Modal>
+
+      <Modal open={savedCloudOpen} onClose={() => setSavedCloudOpen(false)} title="🔖 Saved Messages (Cloud Scratchpad)" maxWidthClass="max-w-md">
+        <div className="space-y-3">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!savedCloudInput.trim()) return;
+              const next = [{ id: `${Date.now()}`, text: savedCloudInput.trim(), createdAt: new Date().toLocaleString() }, ...savedCloudNotes];
+              setSavedCloudNotes(next);
+              localStorage.setItem('cbox_saved_cloud', JSON.stringify(next));
+              setSavedCloudInput('');
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              value={savedCloudInput}
+              onChange={(e) => setSavedCloudInput(e.target.value)}
+              placeholder="Save a link, note, or reminder..."
+              className="flex-1 rounded-full bg-cbox-elevated border border-cbox-border px-3.5 py-2 text-xs text-cbox-text"
+            />
+            <button type="submit" className="px-4 py-2 rounded-full cb-cobalt-bubble text-xs font-bold">Save</button>
+          </form>
+          {savedCloudNotes.length === 0 ? (
+            <p className="text-xs text-cbox-muted text-center py-4">Your private cloud scratchpad is empty.</p>
+          ) : (
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {savedCloudNotes.map((n) => (
+                <div key={n.id} className="p-2.5 rounded-2xl bg-cbox-elevated/70 border border-cbox-border flex items-start justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="text-cbox-text whitespace-pre-wrap break-words">{n.text}</p>
+                    <p className="text-[10px] text-cbox-muted mt-0.5">{n.createdAt}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = savedCloudNotes.filter((x) => x.id !== n.id);
+                      setSavedCloudNotes(next);
+                      localStorage.setItem('cbox_saved_cloud', JSON.stringify(next));
+                    }}
+                    className="text-cbox-danger p-1"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      <Modal open={callLogOpen} onClose={() => setCallLogOpen(false)} title="📞 Call History" maxWidthClass="max-w-sm">
+        {callLogs.length === 0 ? (
+          <p className="text-xs text-cbox-muted text-center py-6">No recent calls yet.</p>
+        ) : (
+          <div className="divide-y divide-cbox-border/60 max-h-72 overflow-y-auto">
+            {callLogs.map((c) => (
+              <div key={c.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <p className="font-bold text-cbox-text">{c.nickname}</p>
+                  <p className="text-[11px] text-cbox-muted">{c.kind === 'video' ? '📹 Video Call' : '📞 Voice Call'} · {c.time}</p>
+                </div>
+                <span className="text-[10px] font-semibold text-cbox-accent">@{c.username}</span>
+              </div>
+            ))}
           </div>
         )}
       </Modal>

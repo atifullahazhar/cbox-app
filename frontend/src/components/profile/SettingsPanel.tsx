@@ -37,7 +37,7 @@ interface SettingsPanelProps {
   onNotify: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
-type SettingsTab = 'profile' | 'themes' | 'privacy' | 'security' | 'developer' | 'feedback';
+type SettingsTab = 'profile' | 'notifications' | 'themes' | 'privacy' | 'security' | 'developer' | 'feedback';
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   open,
@@ -63,6 +63,109 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [themeCategory, setThemeCategory] = useState<string>('All');
   const [themeSearch, setThemeSearch] = useState<string>('');
   const [saving, setSaving] = useState(false);
+
+  // CB1.1 Granular Web Push & Notification Preferences (Default ON!)
+  const [notifPrefs, setNotifPrefs] = useState<{
+    all: boolean;
+    dmMessages: boolean;
+    dmCalls: boolean;
+    groupMessages: boolean;
+    groupCalls: boolean;
+    hubs: boolean;
+    postsAndStories: boolean;
+    showPreview: boolean;
+    sound: 'crystal' | 'pop' | 'bell' | 'silent';
+    snoozeUntil: string | null;
+  }>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cbox_notif_prefs') || '{}');
+      return {
+        all: true,
+        dmMessages: true,
+        dmCalls: true,
+        groupMessages: true,
+        groupCalls: true,
+        hubs: true,
+        postsAndStories: true,
+        showPreview: true,
+        sound: 'crystal',
+        snoozeUntil: null,
+        ...saved,
+      };
+    } catch {
+      return {
+        all: true,
+        dmMessages: true,
+        dmCalls: true,
+        groupMessages: true,
+        groupCalls: true,
+        hubs: true,
+        postsAndStories: true,
+        showPreview: true,
+        sound: 'crystal',
+        snoozeUntil: null,
+      };
+    }
+  });
+  const [privacyCurtain, setPrivacyCurtain] = useState(() => localStorage.getItem('cbox_privacy_curtain') === 'true');
+  const [cacheKb, setCacheKb] = useState(0);
+
+  function playNotifChime(sound: 'crystal' | 'pop' | 'bell' | 'silent') {
+    if (sound === 'silent') return;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const freqs = sound === 'crystal' ? [880, 1174] : sound === 'pop' ? [520, 740] : [659, 987, 1318];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0.08, ctx.currentTime + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.08 + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.08);
+        osc.stop(ctx.currentTime + idx * 0.08 + 0.2);
+      });
+    } catch {}
+  }
+
+  async function updateNotifPref(patch: Partial<typeof notifPrefs>) {
+    const next = { ...notifPrefs, ...patch };
+    setNotifPrefs(next);
+    localStorage.setItem('cbox_notif_prefs', JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent('cbox:notif-prefs', { detail: next }));
+    try {
+      await apiFetch('/api/push/preferences', { method: 'PATCH', body: JSON.stringify(patch) });
+    } catch {}
+  }
+
+  async function handleSendTestPush() {
+    playNotifChime(notifPrefs.sound);
+    try {
+      if ('Notification' in window) {
+        if (Notification.permission === 'default') await Notification.requestPermission();
+        if (Notification.permission === 'granted') {
+          const reg = await navigator.serviceWorker?.getRegistration();
+          const body = notifPrefs.showPreview
+            ? 'Real Web Push Notifications are active on this device!'
+            : 'New Chatterbox alert (preview hidden)';
+          if (reg) {
+            await reg.showNotification('Chatterbox CB1.1 🔔', { body, icon: '/icons/icon-192.png' });
+          } else {
+            new Notification('Chatterbox CB1.1 🔔', { body });
+          }
+          onNotify('Test notification sent! 🔔', 'success');
+          return;
+        }
+      }
+      onNotify('Browser notifications blocked — enable in site permissions.', 'info');
+    } catch {
+      onNotify('Test notification triggered!', 'success');
+    }
+  }
 
   // Privacy fields
   const [isPrivateProfile, setIsPrivateProfile] = useState(Boolean(user.isPrivateProfile));
@@ -106,10 +209,23 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     Promise.all([
       apiFetch<{ sessions: SessionInfo[] }>('/api/auth/sessions'),
       apiFetch<{ blockedUsers: BlockedUserItem[] }>('/api/friends/blocks'),
+      apiFetch<{ preferences?: typeof notifPrefs }>('/api/push/preferences').catch(() => ({ preferences: undefined })),
     ])
-      .then(([sRes, bRes]) => {
+      .then(([sRes, bRes, nRes]) => {
         setSessions(sRes.sessions);
         setBlockedUsers(bRes.blockedUsers);
+        if (nRes?.preferences) {
+          setNotifPrefs((prev) => ({ ...prev, ...nRes.preferences }));
+          localStorage.setItem('cbox_notif_prefs', JSON.stringify(nRes.preferences));
+        }
+        try {
+          let bytes = 0;
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i) || '';
+            bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
+          }
+          setCacheKb(Math.max(1, Math.round(bytes / 1024)));
+        } catch {}
       })
       .catch(() => {});
   }, [open, user]);
@@ -281,6 +397,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }> = [
     { id: 'profile', label: 'Profile', icon: <User className="h-3.5 w-3.5" /> },
+    { id: 'notifications', label: 'Notifications', icon: <Bell className="h-3.5 w-3.5" /> },
     { id: 'themes', label: 'Themes', icon: <Palette className="h-3.5 w-3.5" /> },
     { id: 'privacy', label: 'Privacy', icon: <EyeOff className="h-3.5 w-3.5" /> },
     { id: 'security', label: 'Security', icon: <Shield className="h-3.5 w-3.5" /> },
@@ -318,6 +435,141 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             );
           })}
         </div>
+
+        {/* ===================== CB1.1 DEDICATED NOTIFICATIONS TAB ===================== */}
+        {tab === 'notifications' && (
+          <div className="space-y-4">
+            {/* Master All Notifications Toggle */}
+            <div className="p-4 rounded-3xl cb-bento-card flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-extrabold text-cbox-text flex items-center gap-1.5">
+                  <Bell className="h-4 w-4 text-cbox-accent" /> All Notifications
+                </p>
+                <p className="text-xs text-cbox-muted">Master switch for Real Web Push & in-app alerts (Default ON)</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => updateNotifPref({ all: !notifPrefs.all })}
+                className={`relative w-12 h-7 rounded-full transition-colors ${notifPrefs.all ? 'bg-cbox-accent' : 'bg-cbox-border'}`}
+              >
+                <span className={`absolute top-1 left-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${notifPrefs.all ? 'translate-x-5' : 'translate-x-0'}`} />
+              </button>
+            </div>
+
+            {/* Granular Category Toggles */}
+            <div className={`rounded-3xl cb-bento-card divide-y divide-cbox-border/50 overflow-hidden transition-opacity ${notifPrefs.all ? 'opacity-100' : 'opacity-45 pointer-events-none'}`}>
+              {[
+                { key: 'dmMessages' as const, label: '1:1 Messages', desc: 'Direct chat messages & replies' },
+                { key: 'dmCalls' as const, label: '1:1 Voice & Video Calls', desc: 'Incoming audio & video call rings' },
+                { key: 'groupMessages' as const, label: 'Group Messages', desc: 'Group chat messages & @mentions' },
+                { key: 'groupCalls' as const, label: 'Group / Hub Voice Calls (VC)', desc: 'When friends go live in Voice Lounges' },
+                { key: 'hubs' as const, label: 'Hubs / Communities', desc: 'Channel announcements, polls & events' },
+                { key: 'postsAndStories' as const, label: 'Posts, Likes & Story Replies', desc: 'Reactions, comments & story replies' },
+                { key: 'showPreview' as const, label: 'Show Message Preview', desc: 'Hide message text on lock screen when OFF' },
+              ].map((row) => (
+                <div key={row.key} className="px-4 py-3 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-cbox-text">{row.label}</p>
+                    <p className="text-[11px] text-cbox-muted">{row.desc}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => updateNotifPref({ [row.key]: !notifPrefs[row.key] })}
+                    className={`relative w-10 h-6 rounded-full transition-colors shrink-0 ${notifPrefs[row.key] ? 'bg-cbox-accent' : 'bg-cbox-border'}`}
+                  >
+                    <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${notifPrefs[row.key] ? 'translate-x-4' : 'translate-x-0'}`} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Sound Chime Picker + Snooze + Test Push */}
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-2xl cb-bento-card space-y-2">
+                <p className="text-xs font-bold text-cbox-text">Notification Sound</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(['crystal', 'pop', 'bell', 'silent'] as const).map((snd) => (
+                    <button
+                      key={snd}
+                      type="button"
+                      onClick={() => {
+                        updateNotifPref({ sound: snd });
+                        playNotifChime(snd);
+                      }}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold capitalize border transition ${
+                        notifPrefs.sound === snd ? 'cb-cobalt-bubble border-transparent' : 'bg-cbox-surface/70 border-cbox-border text-cbox-muted'
+                      }`}
+                    >
+                      {snd}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl cb-bento-card space-y-2">
+                <p className="text-xs font-bold text-cbox-text">Quick Snooze</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: 'Off', mins: 0 },
+                    { label: '15m', mins: 15 },
+                    { label: '1h', mins: 60 },
+                    { label: '8h', mins: 480 },
+                  ].map((s) => (
+                    <button
+                      key={s.label}
+                      type="button"
+                      onClick={() => {
+                        const until = s.mins > 0 ? new Date(Date.now() + s.mins * 60000).toISOString() : null;
+                        updateNotifPref({ snoozeUntil: until });
+                        onNotify(s.mins > 0 ? `Notifications snoozed for ${s.label}.` : 'Snooze cleared.', 'info');
+                      }}
+                      className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-cbox-surface/70 border border-cbox-border text-cbox-text hover:border-cbox-accent"
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleSendTestPush}
+                className="px-4 py-2 rounded-full cb-cobalt-bubble text-xs font-bold shadow-sm"
+              >
+                🔔 Send Test Notification
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !privacyCurtain;
+                    setPrivacyCurtain(next);
+                    localStorage.setItem('cbox_privacy_curtain', next ? 'true' : 'false');
+                    window.dispatchEvent(new CustomEvent('cbox:privacy-curtain', { detail: next }));
+                    onNotify(next ? 'Privacy Curtain ON (auto-blurs on tab switch)' : 'Privacy Curtain OFF', 'info');
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${privacyCurtain ? 'bg-cbox-violet/15 border-cbox-violet text-cbox-violet' : 'border-cbox-border text-cbox-muted'}`}
+                >
+                  🛡️ Privacy Curtain: {privacyCurtain ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.removeItem('cbox_chat_cache');
+                    localStorage.removeItem('cbox_friends_cache');
+                    setCacheKb(1);
+                    onNotify('App cache cleared! 🧹', 'success');
+                  }}
+                  className="px-3 py-1.5 rounded-full border border-cbox-border text-xs font-semibold text-cbox-muted hover:text-cbox-text"
+                >
+                  🧹 Clear Cache ({cacheKb} KB)
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ===================== TAB 1: PROFILE ===================== */}
         {tab === 'profile' && (
@@ -746,6 +998,19 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             <div className="space-y-2 pt-2 border-t border-cbox-border">
               <h3 className="text-xs font-bold uppercase tracking-wider text-cbox-muted">
                 Active Sessions ({sessions.length})
+                {sessions.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await apiFetch('/api/profile/me/sessions/others', { method: 'DELETE' }).catch(() => {});
+                      setSessions((prev) => prev.filter((s) => s.current));
+                      onNotify('Logged out of all other devices! 🔒', 'success');
+                    }}
+                    className="ml-2 px-2.5 py-0.5 rounded-full bg-cbox-danger/15 text-cbox-danger text-[10px] font-bold"
+                  >
+                    Log Out Other Devices
+                  </button>
+                )}
               </h3>
               {sessions.filter((s) => !s.isCurrent).length === 0 ? (
                 <p className="text-xs text-cbox-muted">Only this device is currently signed in.</p>

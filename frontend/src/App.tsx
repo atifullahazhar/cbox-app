@@ -66,6 +66,7 @@ export const App: React.FC = () => {
   const [maintenanceEndsAt, setMaintenanceEndsAt] = useState('');
   const [activeCall, setActiveCall] = useState<ActiveCallState | null>(null);
   const [announcement, setAnnouncement] = useState<string>('');
+  const [privacyBlur, setPrivacyBlur] = useState(false);
   const [deepLinkProfile, setDeepLinkProfile] = useState<string | null>(() => {
     try {
       return new URLSearchParams(window.location.search).get('u');
@@ -104,13 +105,35 @@ export const App: React.FC = () => {
         e.preventDefault();
         setCmdOpen((v) => !v);
       }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === '1') setActiveNav('profile');
+        else if (e.key === '2') setActiveNav('chat');
+        else if (e.key === '3') setActiveNav('posts');
+        else if (e.key === '4') setActiveNav('communities');
+        else if (e.key === '5') setActiveNav('developer');
+      }
     };
+    const onBlur = () => {
+      if (localStorage.getItem('cbox_privacy_curtain') === 'true') setPrivacyBlur(true);
+    };
+    const onFocus = () => setPrivacyBlur(false);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   useEffect(() => {
-    document.title = chatBadgeCount > 0 ? `(${chatBadgeCount}) Chatterbox CB2.8` : 'Chatterbox CB2.8 — Social Chat & Communities';
+    document.title = chatBadgeCount > 0 ? `(${chatBadgeCount}) Chatterbox CB1.1` : 'Chatterbox CB1.1 — Social Chat & Communities';
+    try {
+      const nav = navigator as unknown as { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+      if (chatBadgeCount > 0 && nav.setAppBadge) nav.setAppBadge(chatBadgeCount).catch(() => {});
+      else if (chatBadgeCount === 0 && nav.clearAppBadge) nav.clearAppBadge().catch(() => {});
+    } catch {}
   }, [chatBadgeCount]);
 
   const notify = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'info') => {
@@ -183,6 +206,15 @@ export const App: React.FC = () => {
 
     const onNotif = (item: NotificationItem) => {
       setNotifications((prev) => [item, ...prev].slice(0, 40));
+      try {
+        const prefs = { all: true, dmMessages: true, dmCalls: true, groupMessages: true, groupCalls: true, hubs: true, postsAndStories: true, showPreview: true, snoozeUntil: null, ...JSON.parse(localStorage.getItem('cbox_notif_prefs') || '{}') };
+        if (!prefs.all) return;
+        if (prefs.snoozeUntil && new Date(prefs.snoozeUntil).getTime() > Date.now()) return;
+        if ('Notification' in window && Notification.permission === 'granted') {
+          const body = prefs.showPreview ? (item.body || item.title) : 'New Chatterbox notification';
+          new Notification(item.title || 'Chatterbox CB1.1', { body, icon: '/icons/icon-192.png' });
+        }
+      } catch {}
     };
     socket.on('call:offer', onIncomingOffer);
     socket.on('notification:new', onNotif);
@@ -259,6 +291,15 @@ export const App: React.FC = () => {
   return (
     <>
       <ThemeAmbientCanvas themeKey={activeThemeKey} />
+      {privacyBlur && (
+        <div
+          onClick={() => setPrivacyBlur(false)}
+          className="fixed inset-0 z-[99999] bg-cbox-bg/75 backdrop-blur-2xl flex flex-col items-center justify-center gap-2 cursor-pointer"
+        >
+          <p className="text-lg font-extrabold text-cbox-text">🛡️ Chatterbox Privacy Curtain</p>
+          <p className="text-xs text-cbox-muted">Tap anywhere to resume</p>
+        </div>
+      )}
 
       <Toast
         toasts={toasts}
@@ -383,7 +424,7 @@ export const App: React.FC = () => {
           >
             {updateReady && (
               <div className="mb-3 px-4 py-2.5 rounded-2xl border border-cbox-success/40 bg-cbox-success/15 text-xs font-bold text-cbox-text flex items-center justify-between gap-2">
-                <span>🚀 New Chatterbox CB2.8 update ready!</span>
+                <span>🚀 New Chatterbox CB1.1 update ready!</span>
                 <button type="button" onClick={() => window.location.reload()} className="px-3 py-1 rounded-xl bg-cbox-success text-slate-950 text-[11px] font-bold">
                   Refresh Now
                 </button>

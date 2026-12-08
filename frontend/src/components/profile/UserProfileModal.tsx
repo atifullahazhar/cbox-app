@@ -78,6 +78,7 @@ function formatCooldownRemaining(iso?: string | null): string {
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({ username, onClose, onNotify }) => {
   const [data, setData] = useState<UserProfileResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [mutualCount, setMutualCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [storyQueue, setStoryQueue] = useState<{ title: string; items: StoryHighlightStory[]; idx: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);

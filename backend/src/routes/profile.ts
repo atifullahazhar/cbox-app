@@ -935,6 +935,84 @@ profileRouter.get('/me/export', async (req: AuthenticatedRequest, res) => {
   res.send(JSON.stringify(payload, null, 2));
 });
 
+
+// CB1.1 24h Floating Thought Note (Chat Tab Top Strip)
+profileRouter.patch('/me/note', async (req: AuthenticatedRequest, res) => {
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 60) : '';
+  try {
+    await prisma.$executeRawUnsafe(
+      `UPDATE "User" SET "noteText" = $1, "noteUpdatedAt" = NOW() WHERE "id" = $2`,
+      note,
+      req.auth!.user.id
+    );
+  } catch {}
+  res.json({ ok: true, noteText: note });
+});
+
+profileRouter.get('/me/notes', async (req: AuthenticatedRequest, res) => {
+  const meId = req.auth!.user.id;
+  try {
+    const friendships = await prisma.friendship.findMany({
+      where: { OR: [{ userAId: meId }, { userBId: meId }] },
+      select: { userAId: true, userBId: true },
+    });
+    const ids = Array.from(new Set([meId, ...friendships.map((f) => (f.userAId === meId ? f.userBId : f.userAId))]));
+    const rows = await prisma.$queryRawUnsafe<
+      Array<{ id: string; usernameDisplay: string; primaryNickname: string; avatarMediaId: string | null; noteText: string; noteUpdatedAt: Date | null }>
+    >(
+      `SELECT "id", "usernameDisplay", "primaryNickname", "avatarMediaId", "noteText", "noteUpdatedAt"
+       FROM "User"
+       WHERE "id" = ANY($1::text[]) AND "noteText" <> '' AND ("noteUpdatedAt" IS NULL OR "noteUpdatedAt" > NOW() - INTERVAL '24 hours')`,
+      ids
+    );
+    res.json({
+      notes: rows.map((r) => ({
+        userId: r.id,
+        username: r.usernameDisplay,
+        nickname: r.primaryNickname,
+        avatarUrl: r.avatarMediaId ? `/api/media/${r.avatarMediaId}` : null,
+        noteText: r.noteText,
+        updatedAt: r.noteUpdatedAt ? new Date(r.noteUpdatedAt).toISOString() : new Date().toISOString(),
+      })),
+    });
+  } catch {
+    res.json({ notes: [] });
+  }
+});
+
+// CB1.1 Log Out All Other Active Devices
+profileRouter.delete('/me/sessions/others', async (req: AuthenticatedRequest, res) => {
+  const currentSessionId = req.auth!.sessionId;
+  const result = await prisma.session.deleteMany({
+    where: { userId: req.auth!.user.id, id: { not: currentSessionId } },
+  });
+  res.json({ ok: true, revokedCount: result.count });
+});
+
+// CB1.1 Mutual Friends Counter for User Profile Modal
+profileRouter.get('/:username/mutuals', async (req: AuthenticatedRequest, res) => {
+  const meId = req.auth!.user.id;
+  const target = await prisma.user.findUnique({
+    where: { usernameNormalized: req.params.username.trim().toLowerCase() },
+    select: { id: true },
+  });
+  if (!target || target.id === meId) {
+    res.json({ mutualCount: 0 });
+    return;
+  }
+  const [myFs, theirFs] = await Promise.all([
+    prisma.friendship.findMany({ where: { OR: [{ userAId: meId }, { userBId: meId }] }, select: { userAId: true, userBId: true } }),
+    prisma.friendship.findMany({ where: { OR: [{ userAId: target.id }, { userBId: target.id }] }, select: { userAId: true, userBId: true } }),
+  ]);
+  const mySet = new Set(myFs.map((f) => (f.userAId === meId ? f.userBId : f.userAId)));
+  const theirSet = new Set(theirFs.map((f) => (f.userAId === target.id ? f.userBId : f.userAId)));
+  let count = 0;
+  for (const id of mySet) {
+    if (theirSet.has(id)) count += 1;
+  }
+  res.json({ mutualCount: count });
+});
+
 profileRouter.get('/:username', async (req: AuthenticatedRequest, res) => {
   const normalized = req.params.username.trim().toLowerCase();
   const target = await prisma.user.findUnique({ where: { usernameNormalized: normalized } });

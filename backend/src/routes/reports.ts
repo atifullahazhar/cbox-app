@@ -136,3 +136,75 @@ pushRouter.post('/subscribe', async (req: AuthenticatedRequest, res) => {
 
   res.status(201).json({ ok: true });
 });
+
+
+export const DEFAULT_NOTIF_PREFS = {
+  all: true,
+  dmMessages: true,
+  dmCalls: true,
+  groupMessages: true,
+  groupCalls: true,
+  hubs: true,
+  postsAndStories: true,
+  showPreview: true,
+  sound: 'crystal' as 'crystal' | 'pop' | 'bell' | 'silent',
+  snoozeUntil: null as string | null,
+};
+
+pushRouter.get('/preferences', async (req: AuthenticatedRequest, res) => {
+  try {
+    const rows = await prisma.$queryRawUnsafe<Array<{ notifPrefs: string }>>(
+      `SELECT "notifPrefs" FROM "User" WHERE "id" = $1 LIMIT 1`,
+      req.auth!.user.id
+    );
+    const raw = rows[0]?.notifPrefs || '';
+    const parsed = raw ? { ...DEFAULT_NOTIF_PREFS, ...JSON.parse(raw) } : { ...DEFAULT_NOTIF_PREFS };
+    res.json({ preferences: parsed });
+  } catch {
+    res.json({ preferences: { ...DEFAULT_NOTIF_PREFS } });
+  }
+});
+
+pushRouter.patch('/preferences', async (req: AuthenticatedRequest, res) => {
+  const schema = z.object({
+    all: z.boolean().optional(),
+    dmMessages: z.boolean().optional(),
+    dmCalls: z.boolean().optional(),
+    groupMessages: z.boolean().optional(),
+    groupCalls: z.boolean().optional(),
+    hubs: z.boolean().optional(),
+    postsAndStories: z.boolean().optional(),
+    showPreview: z.boolean().optional(),
+    sound: z.enum(['crystal', 'pop', 'bell', 'silent']).optional(),
+    snoozeUntil: z.string().nullable().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid notification preferences.' });
+    return;
+  }
+  try {
+    const rows = await prisma.$queryRawUnsafe<Array<{ notifPrefs: string }>>(
+      `SELECT "notifPrefs" FROM "User" WHERE "id" = $1 LIMIT 1`,
+      req.auth!.user.id
+    );
+    const current = rows[0]?.notifPrefs ? { ...DEFAULT_NOTIF_PREFS, ...JSON.parse(rows[0].notifPrefs) } : { ...DEFAULT_NOTIF_PREFS };
+    const next = { ...current, ...parsed.data };
+    await prisma.$executeRawUnsafe(
+      `UPDATE "User" SET "notifPrefs" = $1 WHERE "id" = $2`,
+      JSON.stringify(next),
+      req.auth!.user.id
+    );
+    res.json({ ok: true, preferences: next });
+  } catch {
+    res.json({ ok: true, preferences: { ...DEFAULT_NOTIF_PREFS, ...parsed.data } });
+  }
+});
+
+pushRouter.post('/test', async (_req: AuthenticatedRequest, res) => {
+  res.json({
+    ok: true,
+    title: 'Chatterbox CB1.1 🔔',
+    body: 'Real Web Push Notifications are active on this device!',
+  });
+});

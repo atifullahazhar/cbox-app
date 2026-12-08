@@ -77,7 +77,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'chatterbox-cb2',
-    version: '2.7.0',
+    version: '1.1.0',
     timestamp: new Date().toISOString(),
   });
 });
@@ -138,6 +138,10 @@ async function ensureSchemaUpToDate(): Promise<void> {
     `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "dndEnd" VARCHAR(8) NOT NULL DEFAULT '07:00'`,
     `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "checkInStreak" INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "lastCheckInDate" VARCHAR(16) NOT NULL DEFAULT ''`,
+    `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "notifPrefs" TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "noteText" VARCHAR(60) NOT NULL DEFAULT ''`,
+    `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "noteUpdatedAt" TIMESTAMP(3)`,
+    `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "statusExpiresAt" TIMESTAMP(3)`,
     `ALTER TABLE "User" ALTER COLUMN "themeKey" SET DEFAULT 'crystal-glass'`,
     `ALTER TABLE "Conversation" ADD COLUMN IF NOT EXISTS "streakCount" INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE "Conversation" ADD COLUMN IF NOT EXISTS "lastStreakDate" VARCHAR(16) NOT NULL DEFAULT ''`,
@@ -167,7 +171,7 @@ process.on('unhandledRejection', (reason) => {
 
 ensureSchemaUpToDate().finally(() => {
 httpServer.listen(env.port, () => {
-  console.log(`[Chatterbox CB2.7] Listening on port ${env.port} (${env.nodeEnv})`);
+  console.log(`[Chatterbox CB1.1] Listening on port ${env.port} (${env.nodeEnv})`);
 });
 });
 
@@ -182,7 +186,7 @@ setInterval(async () => {
 
 // CB2.7 Graceful Shutdown Handler (zero 502 spikes on Render redeploy)
 const gracefulShutdown = (signal: string) => {
-  console.log(`[Chatterbox CB2.7] Received ${signal}, draining connections...`);
+  console.log(`[Chatterbox CB1.1] Received ${signal}, draining connections...`);
   httpServer.close(() => {
     prisma.$disconnect().finally(() => process.exit(0));
   });
